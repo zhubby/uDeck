@@ -1,5 +1,5 @@
 """[INPUT]: 依赖系统设置行及随包图标标识。
-[OUTPUT]: 为主列表和弹层条目提供图标及单行样式。
+[OUTPUT]: 为主列表和弹层条目提供图标及单行样式，区分 Wi-Fi 与热点。
 [POS]: 系统设置菜单的呈现规则。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -13,6 +13,7 @@ SETTING_ARTWORK = {
     "audio-input-microphone": "mic-fill",
     "microphone-sensitivity-muted": "mic-mute-fill",
     "network-wireless": "wifi",
+    "network-hotspot": "broadcast-pin",
     "bluetooth": "bluetooth",
     "battery": "battery-half",
     "input-gaming": "controller",
@@ -47,7 +48,7 @@ SETTING_ICONS = {
     "volume": "audio-volume-high", "volume-level": "audio-volume-high",
     "brightness": "display-brightness", "output": "audio-card", "display": "video-display",
     "microphone": "audio-input-microphone", "microphone-level": "audio-input-microphone",
-    "wifi": "network-wireless", "hotspot": "network-wireless",
+    "wifi": "network-wireless", "hotspot": "network-hotspot",
     "bluetooth": "bluetooth", "audio-modes": "audio-card", "battery": "battery",
     "input": "udeck-setting:controller", "key-test": "udeck-setting:keyboard-fill",
     "shortcuts": "udeck-setting:command",
@@ -66,6 +67,7 @@ ACTION_ICONS = {
     "timezone-region": "preferences-system-time", "timezone-set": "preferences-system-time",
     "power-menu": "system-shutdown", "switcher": "preferences-system-windows",
     "audio-card": "audio-card", "audio-profile": "audio-card", "device": "bluetooth",
+    "bluetooth-search": "edit-find",
     "device-pair": "list-add", "device-remove": "edit-delete",
     "wifi-power": "network-wireless", "wifi-device": "network-wireless",
     "wifi-connect": "network-wireless", "wifi-join": "network-connect",
@@ -73,8 +75,8 @@ ACTION_ICONS = {
     "wifi-saved-connect": "network-wireless", "wifi-profile": "network-wireless",
     "wifi-details": "dialog-information", "wifi-autoconnect": "network-connect",
     "wifi-password": "dialog-password", "wifi-forget": "edit-delete",
-    "hotspot-device": "network-wireless", "hotspot-start": "network-connect",
-    "hotspot-stop": "network-disconnect", "hotspot-name": "document-edit",
+    "hotspot-device": "network-hotspot", "hotspot-start": "network-hotspot",
+    "hotspot-stop": "network-hotspot", "hotspot-name": "document-edit",
     "hotspot-password": "dialog-password", "hotspot-band": "network-wireless",
 }
 
@@ -89,7 +91,7 @@ SYSTEM_ICONS = {
 }
 
 NAVIGATION_ACTIONS = {
-    "setting", "power-menu", "switcher", "timezone-region", "audio-card", "device",
+    "setting", "power-menu", "switcher", "timezone-region", "audio-card", "device", "bluetooth-search",
     "wifi-device", "wifi-connect", "wifi-saved", "wifi-saved-connect", "wifi-profile",
     "wifi-password", "wifi-details", "hotspot-device", "hotspot-name", "hotspot-password",
     "shortcut-group", "shortcut-detail", "shortcut-record",
@@ -101,7 +103,7 @@ def system_menu_icons(options, source=""):
     settings_menu = source in {
         "settings", "quick-settings", "language", "input-method", "theme", "timezone-areas", "timezone-cities",
         "wifi", "wifi-device", "wifi-saved", "wifi-network", "wifi-profiles", "wifi-details",
-        "hotspot", "hotspot-device", "bluetooth", "volume", "audio-input", "audio-output", "audio-cards", "audio-profiles",
+        "hotspot", "hotspot-device", "bluetooth", "bluetooth-search", "volume", "audio-input", "audio-output", "audio-cards", "audio-profiles",
         "shortcuts", "shortcuts-group", "shortcut-action", "system-info",
     } or source.startswith("sharing") or any(option.get("action") in ACTION_ICONS or option.get("action") == "setting"
              or option.get("action") == "system" and option.get("systemAction") in SYSTEM_ICONS

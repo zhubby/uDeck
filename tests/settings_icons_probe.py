@@ -1,4 +1,8 @@
-"""Capture settings and verify loaded, unclipped icons through actual Qt views."""
+"""[INPUT]: 依赖 Qt 离屏窗口、系统设置与模拟设备。
+[OUTPUT]: 检查设置图标、布局和蓝牙搜索点击。
+[POS]: 系统及内置应用设置的独立进程探针。
+[PROTOCOL]: Update this header on change, then check AGENTS.md
+"""
 
 import argparse
 import json
@@ -10,7 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import unquote
 
-from PySide6.QtCore import QEvent, QUrl
+from PySide6.QtCore import QEvent, QPoint, Qt, QUrl
 from PySide6.QtQml import QQmlApplicationEngine, QQmlEngine, QQmlExpression
 from PySide6.QtTest import QTest
 from PySide6.QtWebEngineQuick import QtWebEngineQuick
@@ -101,7 +105,7 @@ def run():
                                         if (typeof child.text === 'string' && child.text && child.text !== '›') {
                                             const point = child.mapToItem(contentItem, 0, 0)
                                             labels.push({text: child.text, x: point.x, y: point.y, width: child.width, height: child.height,
-                                                         lines: child.lineCount || 1})
+                                                         lines: child.lineCount || 1, truncated: !!child.truncated})
                                         } else textBounds(child)
                                     }
                                 }
@@ -119,6 +123,7 @@ def run():
                                 icons.push({source: item.source.toString(), status: item.status,
                                     x: p.x, y: p.y, width: item.width, height: item.height,
                                     labels: labels, switches: switches, singleLine: item.parent.singleLine || false,
+                                    wrapLabel: item.parent.wrapLabel || false,
                                     textTop: Math.min(...labels.map(label => label.y)),
                                     textBottom: Math.max(...labels.map(label => label.y + label.height))})
                             }
@@ -141,10 +146,15 @@ def run():
                 assert 0 <= icon["x"] <= window.width() - icon["width"], icon
                 assert 0 <= icon["y"] <= window.height() - icon["height"], icon
                 assert icon["labels"], (name, "Missing option text", icon)
-                assert abs(icon["height"] - (icon["textBottom"] - icon["textTop"])) <= 0.5, (name, icon)
-                assert abs(icon["y"] - icon["textTop"]) <= 0.5, (name, icon)
+                if not icon["wrapLabel"]:
+                    assert abs(icon["height"] - (icon["textBottom"] - icon["textTop"])) <= 0.5, (name, icon)
+                    assert abs(icon["y"] - icon["textTop"]) <= 0.5, (name, icon)
                 assert abs(icon["width"] - icon["height"]) <= 0.5, (name, icon)
-                if icon["singleLine"]:
+                if icon["wrapLabel"]:
+                    for label in icon["labels"]:
+                        assert label["width"] > 0 and label["x"] >= icon["x"] + icon["width"], (name, icon)
+                        assert label["x"] + label["width"] <= window.width(), (name, icon)
+                if icon["singleLine"] and not icon["wrapLabel"]:
                     labels = sorted(icon["labels"], key=lambda label: label["x"])
                     assert all(label["lines"] == 1 and label["width"] > 0 for label in labels), (name, icon)
                     assert all(left["x"] + left["width"] <= right["x"] for left, right in zip(labels, labels[1:], strict=False)), (name, icon)
@@ -157,6 +167,7 @@ def run():
             assert not errors, errors
             assert window.grabWindow().save(str(args.output / (name + ".png")))
             captures.append({"name": name, "icons": icons})
+            return icons
 
         def app_settings():
             controller.clear_menus()
@@ -252,11 +263,44 @@ def run():
                         controller.chooseModal(0)
                         capture("shortcut-action")
                     if item == "bluetooth":
-                        position = next((i for i, row in enumerate(controller.modal["options"])
-                                         if row.get("action") == "device"), None)
-                        if position is not None:
-                            controller.chooseModal(position)
-                            capture("bluetooth-device")
+                        owner = controller.modal["key"]
+                        position = next(i for i, row in enumerate(controller.modal["options"]) if row["id"] == "scan")
+                        expression = QQmlExpression(QQmlEngine.contextForObject(window), window, f"""
+                            JSON.stringify((function() {{
+                                function findMenu(item) {{
+                                    if (item.objectName === 'menuList') return item
+                                    for (const child of item.children) {{
+                                        const menu = findMenu(child)
+                                        if (menu) return menu
+                                    }}
+                                }}
+                                const row = findMenu(contentItem).itemAtIndex({position})
+                                const point = row.mapToItem(contentItem, row.width / 2, row.height / 2)
+                                return [Math.round(point.x), Math.round(point.y)]
+                            }})())
+                        """)
+                        value, undefined = expression.evaluate()
+                        assert not undefined and not expression.hasError(), expression.error().toString()
+                        QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=QPoint(*json.loads(value)))
+                        assert controller.modal["source"] == "bluetooth-search"
+                        bluetooth = deepcopy(controller.data["bluetooth"])
+                        long_name = "Studio Bluetooth Headphones – Wireless Noise Cancelling Headset, Second Edition"
+                        nearby = next(device for device in bluetooth["devices"] if not device["paired"])
+                        nearby["name"] = long_name
+                        bluetooth["devices"].append({"id": "unnamed", "name": "Unnamed Bluetooth device", "address": "02:11:22:33:44:55",
+                                                     "nameKnown": False, "paired": False, "connected": False})
+                        controller.backend.updated.emit({"bluetooth": bluetooth})
+                        icons = capture("bluetooth-search")
+                        labels = [label for icon in icons for label in icon["labels"]]
+                        assert any(label["text"] == long_name and label["lines"] > 1 and not label["truncated"] for label in labels)
+                        assert any(label["text"] == "02:11:22:33:44:55" and not label["truncated"] for label in labels)
+                        controller.chooseModal(next(i for i, row in enumerate(controller.modal["options"])
+                                                    if row["action"] == "device"))
+                        capture("bluetooth-device")
+                        QTest.keyClick(window, Qt.Key.Key_Escape)
+                        assert controller.modal["source"] == "bluetooth-search"
+                        QTest.keyClick(window, Qt.Key.Key_Escape)
+                        assert controller.modal["key"] == owner
                     if item == "output" and controller.data["audio"].get("cards"):
                         position = next(i for i, row in enumerate(controller.modal["options"])
                                         if row.get("id") == "audio-modes")

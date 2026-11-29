@@ -1,3 +1,9 @@
+"""[INPUT]: 依赖系统后端和可控的 D-Bus 响应。
+[OUTPUT]: 验证系统服务、设备枚举与蓝牙扫描生命周期。
+[POS]: 系统后端与 D-Bus 交互的回归入口。
+[PROTOCOL]: Update this header on change, then check AGENTS.md
+"""
+
 import asyncio
 from types import SimpleNamespace
 
@@ -7,6 +13,74 @@ from dbus_next.constants import MessageType
 
 import udeck.backend as backend_module
 from udeck.backend import NM, SystemBackend
+
+
+def test_bluetooth_stop_waits_for_start_and_cancels_its_timeout():
+    async def scenario():
+        backend = SystemBackend()
+        backend.loop.close()
+        backend.loop = asyncio.get_running_loop()
+        backend.adapter = "/org/bluez/hci0"
+        starting = asyncio.Event()
+        finish_start = asyncio.Event()
+        calls = []
+
+        async def call(destination, path, interface, member):
+            calls.append(member)
+            if member == "StartDiscovery":
+                starting.set()
+                await finish_start.wait()
+
+        async def refresh():
+            pass
+
+        backend.call = call
+        backend.refresh_bluetooth = refresh
+        start = asyncio.create_task(backend._execute("bluetooth_scan", {}))
+        await starting.wait()
+        stop = asyncio.create_task(backend._execute("bluetooth_stop", {}))
+        await asyncio.sleep(0)
+        finish_start.set()
+        await asyncio.gather(start, stop)
+        assert calls == ["StartDiscovery", "StopDiscovery"]
+        assert not any(task is not asyncio.current_task() for task in asyncio.all_tasks())
+
+    asyncio.run(scenario())
+
+
+def test_bluetooth_device_name_replaces_address_fallback_when_reported():
+    async def scenario():
+        backend = SystemBackend()
+        backend.agent_registered = True
+        adapter = "/org/bluez/hci0"
+        address = "02:11:22:33:44:55"
+        properties = {"Adapter": adapter, "Address": address, "Alias": address.replace(":", "-")}
+
+        async def call(destination, path, interface, member):
+            assert member == "GetManagedObjects"
+            return [{adapter: {"org.bluez.Adapter1": {"Powered": True}},
+                     f"{adapter}/dev_02_11_22_33_44_55": {"org.bluez.Device1": properties}}]
+
+        backend.call = call
+        try:
+            await backend.refresh_bluetooth()
+            unnamed, = backend.state["bluetooth"]["devices"]
+            assert unnamed["name"] == "Unnamed Bluetooth device"
+            assert unnamed["address"] == address
+
+            properties["Name"] = "Studio Headphones (Second Edition)"
+            await backend.refresh_bluetooth()
+            named, = backend.state["bluetooth"]["devices"]
+            assert named["id"] == unnamed["id"]
+            assert named["name"] == properties["Name"]
+
+            properties["Alias"] = "My headphones"
+            await backend.refresh_bluetooth()
+            assert backend.state["bluetooth"]["devices"][0]["name"] == properties["Alias"]
+        finally:
+            backend.loop.close()
+
+    asyncio.run(scenario())
 
 
 def test_network_prompt_cancellation_uses_networkmanager_error():

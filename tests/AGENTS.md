@@ -63,7 +63,7 @@ native_terminal_probe.py: 独立进程探针，验证 native_terminal 流程。
 network_files_web_probe.py: 独立进程探针，验证 network_files_web 流程。
 reader_mobi_probe.py: 独立进程探针，验证 reader_mobi 流程。
 reader_font_probe.py: 真实 TXT、EPUB、MOBI 的文楷加载、翻页及保存选择回归。
-settings_icons_probe.py: 独立进程探针，验证 settings_icons 流程。
+settings_icons_probe.py: 独立进程探针，验证设置图标、布局和蓝牙搜索点击。
 settings_qml_probe.py: 等待过渡完成，校验设置、系统信息和按键测试布局。
 sharing_qml_probe.py: 独立进程探针，验证 sharing_qml 流程。
 test_sharing_daemon_polling.py: 关闭时零网络发现、启用后撤销检查和按需状态回归。
@@ -91,7 +91,7 @@ test_apps_routing.py: 手柄队列轮转、代次隔离、断线回退与受控�
 test_apps_saves.py: pytest 回归入口，验证 apps_saves 边界。
 test_audio.py: 音频状态去重、设备切换与服务错误恢复回归。
 test_audio_qml.py: 双尺寸、双语言和双主题的音频菜单回归。
-test_backend.py: pytest 回归入口，验证 backend 边界。
+test_backend.py: 系统后端、D-Bus 交互与 BlueZ 扫描生命周期回归。
 test_battery.py: pytest 回归入口，验证 battery 边界。
 test_battery_qml.py: pytest 回归入口，验证 battery_qml 边界。
 test_browser_interactions.py: 网页输入、协议和文件/颜色选择器零系统分发回归。
@@ -170,7 +170,7 @@ test_samba_install_guard.py: pytest 回归入口，验证 samba_install_guard �
 test_screenshot.py: pytest 回归入口，验证 screenshot 边界。
 test_session_config.py: pytest 回归入口，验证 session_config 边界。
 test_session_shortcuts.py: 快捷键备份、幂等写入与固定 Console 切换回归。
-test_settings_menus.py: 设置作用域、菜单焦点、图标与输入法切换回读。
+test_settings_menus.py: 设置作用域、菜单焦点、输入法回读与蓝牙搜索。
 test_settings_qml.py: pytest 回归入口，验证 settings_qml 边界。
 test_sharing_controls.py: pytest 回归入口，验证 sharing_controls 边界。
 test_shortcut_controls.py: 快捷键设置、冲突转移、锁屏与动作分发回归。

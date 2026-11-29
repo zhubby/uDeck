@@ -1,5 +1,5 @@
 /*
-[INPUT]: 依赖桌面控制器的页面快照、输入法状态和 ShellDialog。
+[INPUT]: 依赖桌面控制器的页面快照、输入法状态和 ShellDialog 的指针入口。
 [OUTPUT]: 发布页面模型与切页反馈，显示当前输入法。
 [POS]: ConsoleScreen 展示运行模型，其余页面沿用各自布局。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -565,7 +565,8 @@ Window {
             id: navigationPointer
             anchors.fill: parent
             z: 1000
-            acceptedButtons: viewState.page === "windows" ? (shellDialog.visible ? Qt.NoButton : Qt.RightButton) : Qt.AllButtons
+            acceptedButtons: shellDialog.bluetoothPointerEnabled ? Qt.NoButton
+                : viewState.page === "windows" ? (shellDialog.visible ? Qt.NoButton : Qt.RightButton) : Qt.AllButtons
             hoverEnabled: true
             cursorShape: Qt.BlankCursor
             preventStealing: true

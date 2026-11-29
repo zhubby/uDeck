@@ -1,7 +1,7 @@
 """
 [INPUT]: 依赖 Qt 信号和独立的设备示例数据。
 [OUTPUT]: 提供预览中的系统状态与可交互操作。
-[POS]: 桌面预览后端；模拟 HDMI 布局与系统服务。
+[POS]: 桌面预览后端；模拟 HDMI 布局、系统服务和蓝牙发现。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
 
@@ -109,6 +109,10 @@ class MockBackend(QObject):
                         "voltage": 3.9, "current": 0.8, "power": 3.12},
         })
         self._mock_audio = deepcopy(self.state["audio"])
+        self._bluetooth_timeout = QTimer(self)
+        self._bluetooth_timeout.setSingleShot(True)
+        self._bluetooth_timeout.setInterval(30_000)
+        self._bluetooth_timeout.timeout.connect(lambda: self.request("bluetooth_stop"))
         self.state["wifi"]["epoch"] = "mock-networkmanager"
         self._mock_hotspot_restore = {}
         self._refresh_mock_wifi()
@@ -157,8 +161,20 @@ class MockBackend(QObject):
         elif action == "bluetooth_power":
             self.state["bluetooth"]["powered"] = payload["enabled"]
             if not payload["enabled"]:
+                self._bluetooth_timeout.stop()
+                self.state["bluetooth"].update(discovering=False, scanning=False)
                 for device in self.state["bluetooth"]["devices"]:
                     device["connected"] = False
+        elif action in ("bluetooth_scan", "bluetooth_stop"):
+            scanning = action == "bluetooth_scan" and self.state["bluetooth"]["powered"]
+            self.state["bluetooth"].update(discovering=scanning, scanning=scanning)
+            if scanning:
+                self._bluetooth_timeout.start()
+                devices = self.state["bluetooth"]["devices"]
+                if not any(device["id"] == "nearby-speaker" for device in devices):
+                    devices.append({"id": "nearby-speaker", "name": "Studio Speaker", "paired": False, "connected": False})
+            else:
+                self._bluetooth_timeout.stop()
         elif action in ("bluetooth_connect", "bluetooth_disconnect", "bluetooth_pair"):
             for device in self.state["bluetooth"]["devices"]:
                 if device["id"] == payload["id"]:
@@ -347,4 +363,4 @@ class MockBackend(QObject):
                 network["connected"] = network["name"] == device.get("connected")
 
     def close(self):
-        pass
+        self._bluetooth_timeout.stop()

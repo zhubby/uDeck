@@ -1,4 +1,8 @@
-"""Hotspot menus share the shell's button navigation and device ownership."""
+"""[INPUT]: 依赖热点状态、Wi-Fi 适配器和桌面设置弹层。
+[OUTPUT]: 提供按适配器选择、配置和开关热点的菜单动作。
+[POS]: 桌面控制器的热点交互；动作图标由 menu_icons 映射。
+[PROTOCOL]: Update this header on change, then check AGENTS.md
+"""
 
 from .hotspot import (
     HOTSPOT_BUSY,
@@ -33,13 +37,13 @@ class HotspotControls:
         target = {"deviceId": device["id"], "revision": hotspot.get("revision", "")}
         options = []
         if ap:
-            options.append({"id": "stop", "label": tr(Msg.HOTSPOT), "icon": "network-wireless", "checked": True,
+            options.append({"id": "stop", "label": tr(Msg.HOTSPOT), "checked": True,
                             "subtitle": hotspot_status(hotspot), "pendingAction": "wifi_hotspot_stop",
                             "action": "hotspot-stop", "deviceId": device["id"],
                             "disabled": busy or not hotspot.get("owned"),
                             "reason": tr(Msg.THIS_HOTSPOT_IS_MANAGED_OUTSIDE_UDECK) if not hotspot.get("owned") else tr(Msg.THIS_ADAPTER_IS_CHANGING_HOTSPOT_STATE)})
         else:
-            options.append({"id": "start", "label": tr(Msg.HOTSPOT), "icon": "network-wireless", "checked": False,
+            options.append({"id": "start", "label": tr(Msg.HOTSPOT), "checked": False,
                             "subtitle": hotspot_status(hotspot), "pendingAction": "wifi_hotspot_start",
                             "action": "hotspot-start", "deviceId": device["id"],
                             "disabled": not supported or not self.data["wifi"].get("enabled") or busy,

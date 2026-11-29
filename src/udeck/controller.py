@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖内置应用启动边界、系统后端、显示模式、输入法与窗口服务。
-[OUTPUT]: 提供轻量视图、系统设置、局部导航与 Console 模态操作。
+[OUTPUT]: 提供轻量视图、系统设置、蓝牙搜索弹层、局部导航与 Console 模态操作。
 [POS]: 桌面交互入口；运行采样和进程终止由 runtime_console 承担。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -165,7 +165,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
             {"id": "output", "name": tr(Msg.AUDIO_OUTPUT), "subtitle": next((output["name"] for output in audio.get("outputs", []) if output.get("active")), tr(Msg.NO_AUDIO_OUTPUT_DETECTED)), "icon": "audio-card", "disabled": not audio.get("available")},
             {"id": "microphone", "name": tr(Msg.MICROPHONE_INPUT), "subtitle": microphone.get("name", tr(Msg.NO_MICROPHONE_DETECTED)), "icon": "audio-input-microphone", "disabled": not audio.get("available")},
             {"id": "wifi", "name": "Wi-Fi", "subtitle": wifi_summary(wifi), "icon": "network-wireless", "disabled": not wifi.get("available")},
-            {"id": "hotspot", "name": tr(Msg.HOTSPOT), "subtitle": hotspot_summary(wifi), "icon": "network-wireless", "disabled": not wifi.get("available")},
+            {"id": "hotspot", "name": tr(Msg.HOTSPOT), "subtitle": hotspot_summary(wifi), "icon": "network-hotspot", "disabled": not wifi.get("available")},
             {"id": "bluetooth", "name": tr(Msg.BLUETOOTH), "subtitle": tr(Msg.ENABLED) if bluetooth.get("powered") else tr(Msg.DISABLED), "icon": "bluetooth", "disabled": not bluetooth.get("available")},
             {"id": "sharing", "name": tr(Msg.SHARING), "subtitle": tr(Msg.WEB_AND_SMB_FILE_SHARING), "icon": "network-connect"},
             {"id": "battery", "name": tr(Msg.BATTERY), "subtitle": battery_summary(battery), "icon": "battery"},
@@ -458,6 +458,9 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
                 options = self._refresh_wifi_network(modal, device)
             elif source == "bluetooth":
                 options = self._bluetooth_options()
+            elif source == "bluetooth-search":
+                options = self._bluetooth_search_options()
+                modal["body"] = self._bluetooth_search_status()
             elif source == "volume":
                 options = self._volume_options()
             elif source == "display":
@@ -523,7 +526,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
         if action in self.pending_system and action != "refresh":
             self.soundRequested.emit("error")
         self.pending_system.discard(action)
-        if action in ("timezone_set", "display_mode"):
+        if action in ("timezone_set", "display_mode", "bluetooth_scan", "bluetooth_stop"):
             self._refresh_open_menu()
         if action == 'lock':
             self.inputSuspended.emit(False)
@@ -538,7 +541,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
         self.pending_system.discard(action)
         if action == "display_mode" and self.mock:
             self.config.save_display_mode(self.data["display"]["mode"])
-        if action in ("timezone_set", "display_mode"):
+        if action in ("timezone_set", "display_mode", "bluetooth_scan", "bluetooth_stop"):
             self._refresh_open_menu()
         if action == 'lock':
             self.inputSuspended.emit(False)
@@ -554,7 +557,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
             self.notify(tr(Msg.TIME_ZONE_UPDATED) if not self.mock else tr(Msg.PREVIEW_TIME_ZONE_UPDATED))
         elif action == "display_mode":
             self.notify(tr(Msg.DISPLAY_MODE_SAVED))
-        elif action not in ("refresh", "bluetooth_stop", "wifi_connect", "wifi_connect_saved", "wifi_reconnect", "wifi_scan", "wifi_cancel_connect", "wifi_hotspot_start", "wifi_hotspot_stop"):
+        elif action not in ("refresh", "bluetooth_scan", "bluetooth_stop", "wifi_connect", "wifi_connect_saved", "wifi_reconnect", "wifi_scan", "wifi_cancel_connect", "wifi_hotspot_start", "wifi_hotspot_stop"):
             self.notify(tr(Msg.PREVIEW_ACTION_SIMULATED_NO_HARDWARE_CHANGES) if self.mock else tr(Msg.REQUEST_PROCESSED_CHECK_THE_DEVICE_STATUS_FOR_THE_CONNECTION_RESULT))
         self._publish()
 
@@ -614,8 +617,8 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
         self.foregroundChanged.emit(active)
         if active:
             self._request_files_refresh()
-        if not active and self.data["bluetooth"].get("discovering"):
-            self.backend.request("bluetooth_stop")
+        if not active and any(modal.get("source") == "bluetooth-search" for modal in self._modals):
+            self._stop_bluetooth_search()
 
     @Slot(str)
     @interaction
@@ -966,17 +969,46 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
         information = self.data["bluetooth"]
         if not information.get("available"):
             return [{"label": information.get("error", tr(Msg.BLUETOOTH_ADAPTER_UNAVAILABLE)), "action": "none", "disabled": True}]
-        options = [
+        return [
             {"id": "power", "label": tr(Msg.BLUETOOTH), "checked": bool(information["powered"]),
              "pendingAction": "bluetooth_power", "action": "system", "systemAction": "bluetooth_power",
              "payload": {"enabled": not information["powered"]}},
-            {"id": "scan", "label": tr(Msg.DISCOVER_NEARBY_DEVICES_30_SECONDS), "checked": bool(information.get("discovering")),
-             "pendingAction": "bluetooth_stop" if information.get("discovering") else "bluetooth_scan",
-             "action": "system", "systemAction": "bluetooth_stop" if information.get("discovering") else "bluetooth_scan",
-             "disabled": not information["powered"]},
-        ]
-        options += [{"id": device["id"], "label": device["name"], "subtitle": tr(Msg.CONNECTED) if device["connected"] else tr(Msg.PAIRED_DISCONNECTED) if device["paired"] else tr(Msg.NOT_PAIRED), "action": "device", "device": device} for device in information.get("devices", [])]
+            {"id": "scan", "label": tr(Msg.SEARCH_BLUETOOTH_DEVICES), "action": "bluetooth-search",
+             "disabled": not information["powered"] or bool({"bluetooth_scan", "bluetooth_stop"} & self.pending_system)},
+        ] + self._bluetooth_device_options(paired=True)
+
+    def _bluetooth_device_options(self, *, paired):
+        return [{"id": device["id"], "label": device["name"],
+                 "subtitle": tr(Msg.CONNECTED if device["connected"] else Msg.PAIRED_DISCONNECTED if paired else Msg.NOT_PAIRED),
+                 "wrapLabel": True, "detail": "" if device.get("nameKnown", True) else device.get("address", ""),
+                 "action": "device", "device": device} for device in self.data["bluetooth"].get("devices", [])
+                if bool(device["paired"] or device["connected"]) == paired]
+
+    def _bluetooth_search_status(self):
+        information = self.data["bluetooth"]
+        if not information.get("available"):
+            return information.get("error", tr(Msg.BLUETOOTH_ADAPTER_UNAVAILABLE))
+        if not information["powered"]:
+            return tr(Msg.TURN_ON_BLUETOOTH)
+        if "bluetooth_scan" in self.pending_system or information.get("scanning"):
+            return tr(Msg.SEARCHING)
+        if not self._bluetooth_device_options(paired=False):
+            return tr(Msg.NO_NEARBY_BLUETOOTH_DEVICES)
+        return ""
+
+    def _bluetooth_search_options(self):
+        information = self.data["bluetooth"]
+        if not information.get("available") or not information["powered"]:
+            return []
+        options = self._bluetooth_device_options(paired=False)
+        if not information.get("scanning") and not {"bluetooth_scan", "bluetooth_stop"} & self.pending_system:
+            options.append({"id": "scan", "label": tr(Msg.SEARCH_BLUETOOTH_DEVICES),
+                            "action": "system", "systemAction": "bluetooth_scan"})
         return options
+
+    def _stop_bluetooth_search(self):
+        if "bluetooth_stop" not in self.pending_system:
+            self._system("bluetooth_stop")
 
     def _push(self, modal):
         self.feedback("open")
@@ -1005,6 +1037,8 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
         if reject and modal.get("token"):
             self.backend.reply(modal["token"], None)
         self._text = self.modal.get("text", "")
+        if modal.get("source") == "bluetooth-search":
+            self._stop_bluetooth_search()
 
     def _cancel_modals(self):
         self.cancelled.set()
@@ -1052,7 +1086,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
                     self.notify(option.get("reason") or tr(Msg.THIS_ITEM_IS_CURRENTLY_UNAVAILABLE))
                     return
                 keep_parent = modal.get('source', '').startswith('sharing') or modal.get('source') in ('console', 'shortcuts', 'shortcuts-group', 'shortcut-action', 'system-info', 'input-method') or (modal.get("source") == "quick-settings" and option.get("id") in ("theme", "timezone", "key-test", "ui-sounds", "hotspot", "shortcuts", "sharing", "input-method"))
-                if modal.get("source") not in ("wifi", "wifi-device", "wifi-saved", "wifi-network", "wifi-profiles", "wifi-details", "hotspot", "hotspot-device", "bluetooth", "volume", "display", "language", "theme", "timezone-areas", "timezone-cities", "audio-input", "audio-output", "audio-cards", "audio-profiles") and not keep_parent:
+                if modal.get("source") not in ("wifi", "wifi-device", "wifi-saved", "wifi-network", "wifi-profiles", "wifi-details", "hotspot", "hotspot-device", "bluetooth", "bluetooth-search", "volume", "display", "language", "theme", "timezone-areas", "timezone-cities", "audio-input", "audio-output", "audio-cards", "audio-profiles") and not keep_parent:
                     self._pop()
                 self._execute_option(option)
         elif kind == "confirm":
@@ -1248,6 +1282,9 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
             self._apply_hotspot_option(option)
         elif action.startswith("wifi-"):
             self._apply_wifi_option(option)
+        elif action == "bluetooth-search":
+            self._menu(tr(Msg.SEARCH_BLUETOOTH_DEVICES), [], source="bluetooth-search", body=tr(Msg.SEARCHING))
+            self._system("bluetooth_scan")
         elif action == "device":
             device = option["device"]
             options = []
@@ -1256,10 +1293,13 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
             else:
                 options.append({"label": tr(Msg.DISCONNECT) if device["connected"] else tr(Msg.CONNECT_DEVICE), "action": "system", "systemAction": "bluetooth_disconnect" if device["connected"] else "bluetooth_connect", "payload": {"id": device["id"]}})
                 options.append({"label": tr(Msg.REMOVE_PAIRING), "action": "device-remove", "device": device})
-            self._menu(device["name"], options)
+            self._menu(device["name"], options, source="bluetooth-device", body=device.get("address", ""))
         elif action in ("device-pair", "device-remove"):
             device = option["device"]
-            self._confirm(tr(Msg.PAIR_AND_TRUST_PROMPT) if action == "device-pair" else tr(Msg.REMOVE_BLUETOOTH_DEVICE_PROMPT), device["name"], {"action": "system", "systemAction": "bluetooth_pair" if action == "device-pair" else "bluetooth_remove", "payload": {"id": device["id"]}})
+            description = device["name"] + ("\n" + device["address"] if device.get("address") else "")
+            self._confirm(tr(Msg.PAIR_AND_TRUST_PROMPT) if action == "device-pair" else tr(Msg.REMOVE_BLUETOOTH_DEVICE_PROMPT), description,
+                          {"action": "system", "systemAction": "bluetooth_pair" if action == "device-pair" else "bluetooth_remove", "payload": {"id": device["id"]}},
+                          source="bluetooth-device")
         elif action == "activate-window":
             self._activate(item)
         elif action == "close-window":
@@ -1367,7 +1407,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
             self.notify(tr(Msg.THIS_REQUEST_IS_BEING_PROCESSED_PLEASE_WAIT))
             return
         self.pending_system.add(action)
-        if action in ("timezone_set", "display_mode"):
+        if action in ("timezone_set", "display_mode", "bluetooth_scan", "bluetooth_stop"):
             self._refresh_open_menu()
         if action == 'lock':
             self.inputSuspended.emit(True)

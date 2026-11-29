@@ -1,5 +1,5 @@
 """[INPUT]: 依赖桌面、应用设置控制器与模拟系统服务。
-[OUTPUT]: 验证设置作用域、图标与输入法切换回读。
+[OUTPUT]: 验证设置作用域、图标、输入法回读与蓝牙搜索弹层。
 [POS]: 桌面和应用设置弹层的交互回归。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -114,6 +114,24 @@ def test_settings_children_use_inline_rows_while_main_keeps_descriptions(shell, 
             assert row["navigate"] and "checked" not in row
 
 
+def test_hotspot_and_wifi_use_distinct_settings_icons(shell):
+    wifi_icon = "udeck-setting:wifi"
+    hotspot_icon = "udeck-setting:broadcast-pin"
+    settings = {row["id"]: row["icon"] for row in shell._settings()}
+    assert (settings["wifi"], settings["hotspot"]) == (wifi_icon, hotspot_icon)
+
+    shell.dispatch("quick-settings")
+    quick_settings = {row["id"]: row["icon"] for row in shell.modal["options"] if row.get("id")}
+    assert (quick_settings["wifi"], quick_settings["hotspot"]) == (wifi_icon, hotspot_icon)
+    shell.dispatch("back")
+
+    shell.activateSetting("hotspot")
+    adapter_index = next(i for i, row in enumerate(shell.modal["options"]) if row.get("deviceId") == "usb")
+    assert shell.modal["options"][adapter_index]["icon"] == hotspot_icon
+    shell.chooseModal(adapter_index)
+    assert shell.modal["options"][0]["icon"] == hotspot_icon
+
+
 def test_wifi_switch_preserves_confirmation_and_waits_for_actual_device_state(shell, monkeypatch):
     shell.activateSetting("wifi")
     owner = shell.modal["key"]
@@ -153,6 +171,38 @@ def test_switch_updates_from_backend_without_closing_its_menu(shell, setting, ac
     assert action in shell.backend.actions
     assert shell.modal["options"][index]["checked"] is not before
     assert shell.modal["key"] == owner and shell.modal["index"] == index
+
+
+def test_bluetooth_search_opens_live_device_menu_and_stops_on_back(shell):
+    shell.setLanguage("zh_CN")
+    shell.activateSetting("bluetooth")
+    parent = shell.modal["key"]
+    scan_index = next(i for i, row in enumerate(shell.modal["options"]) if row.get("id") == "scan")
+    scan_row = shell.modal["options"][scan_index]
+    assert "checked" not in scan_row and scan_row["navigate"]
+    shell.chooseModal(scan_index)
+    search = shell.modal["key"]
+    assert search != parent
+    assert shell.backend.actions[-1] == "bluetooth_scan"
+    assert json.loads(shell.viewSnapshotJson)["modal"]["title"] == "搜索设备"
+
+    bluetooth = deepcopy(shell.backend.state["bluetooth"])
+    bluetooth["devices"].append({"id": "nearby", "name": "Nearby speaker", "paired": False, "connected": False})
+    shell.backend.updated.emit({"bluetooth": bluetooth})
+    assert shell.modal["key"] == search
+    index = next(i for i, row in enumerate(shell.modal["options"]) if row.get("id") == "nearby")
+    shell.chooseModal(index)
+    assert shell.modal["title"] == "Nearby speaker"
+    shell.chooseModal(0)
+    assert shell.modal["kind"] == "confirm"
+    shell.dispatch("back")
+    assert shell.modal["key"] == search and shell.modal["options"][shell.modal["index"]]["id"] == "nearby"
+    assert "bluetooth_stop" not in shell.backend.actions
+
+    shell.dispatch("back")
+    assert shell.backend.actions[-1] == "bluetooth_stop"
+    assert shell.modal["key"] == parent and shell.modal["index"] == scan_index
+    assert {row["id"] for row in shell.modal["options"]} >= {"headphones", "keyboard"}
 
 
 def test_hotspot_switch_uses_actual_ap_mode_during_progress_and_failed_stop(shell):

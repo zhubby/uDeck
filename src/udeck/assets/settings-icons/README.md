@@ -7,7 +7,7 @@
 | 音量 / 静音 | `volume-up-fill.svg` / `volume-mute-fill.svg` |
 | 屏幕亮度 | `brightness-high-fill.svg` |
 | 音频输出 / 麦克风 | `headphones.svg` / `mic-fill.svg` |
-| Wi-Fi 与热点 / 蓝牙 | `wifi.svg` / `bluetooth.svg` |
+| Wi-Fi / 热点 / 蓝牙 | `wifi.svg` / `broadcast-pin.svg` / `bluetooth.svg` |
 | 电池 | `battery-half.svg` |
 | 按键与控制器 | `controller.svg` |
 | 按键测试 | `keyboard-fill.svg` |
@@ -17,7 +17,7 @@
 | 注销 / 重启 / 关机 | `box-arrow-right.svg` / `arrow-clockwise.svg` / `power.svg` |
 | 子菜单操作与状态 | 同套资源中的连接、扫描、编辑、信息、警告等图形 |
 
-33 个 SVG 来自与 C 方案相同的固定版本官方 npm 归档，文件字节保持原样。最初确认的手柄、键盘和快捷键图形不变，系统设置列表、快捷设置以及相关子菜单统一使用这套资源。图标映射集中在 `menu_icons.py`，其他页面继续使用原来的桌面图标逻辑。
+SVG 来自固定版本的官方 npm 归档，文件字节保持原样。系统设置列表、快捷设置和相关子菜单通过 `menu_icons.py` 选用这套资源。
 
 `udeck-setting:` 标识优先读取内置资源，不受桌面图标主题影响；绘制时用 QML `ThemePalette.artText` 替换 `currentColor`，颜色随主题更新。沿用现有图标尺寸、文字对齐、选中反馈及禁用状态。
 

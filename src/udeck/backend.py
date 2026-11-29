@@ -1,7 +1,7 @@
 """
 [INPUT]: 依赖系统 D-Bus、音频命令、Wayland 显示布局、硬件读数与异步事件循环。
-[OUTPUT]: 提供隔离状态快照、系统操作和授权提示。
-[POS]: 系统服务线程；音频播放活动不重复发布相同控制状态。
+[OUTPUT]: 提供系统状态、蓝牙设备名称与地址、系统操作和授权提示。
+[POS]: 系统服务线程；管理 BlueZ 扫描会话并对音频控制状态去重。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
 
@@ -152,7 +152,10 @@ class SystemBackend(WifiBackend, QObject):
         self.closing = False
         self.agent_registered = False
         self.network_agent_registered = False
-        self.discovery_active = False
+        self.adapter = None
+        self.discovery_lock = asyncio.Lock()
+        self.discovery_adapter = None
+        self.discovery_timeout = None
         self.login_session = None
         self.session_lock_requested = False
         self.session_lock_hint_seen = False
@@ -237,6 +240,7 @@ class SystemBackend(WifiBackend, QObject):
                 self.schedule_refresh("timezone")
             elif message.body[0] == BLUEZ:
                 self.agent_registered = False
+                self._clear_discovery()
                 self.schedule_refresh("bluetooth")
             elif message.body[0] == NM:
                 self.network_agent_registered = False
@@ -351,6 +355,9 @@ class SystemBackend(WifiBackend, QObject):
         try:
             objects = unwrap((await self.call(BLUEZ, "/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects"))[0])
             self.adapter = next((path for path, interfaces in objects.items() if BLUEZ + ".Adapter1" in interfaces), None)
+            owned_adapter = objects.get(self.discovery_adapter, {}).get(BLUEZ + ".Adapter1", {})
+            if self.discovery_adapter and not owned_adapter.get("Powered"):
+                self._clear_discovery()
             if not self.adapter:
                 self.publish("bluetooth", {"available": False, "powered": False, "devices": [], "discovering": False, "error": tr(Msg.NO_BLUETOOTH_ADAPTER)})
                 return
@@ -364,11 +371,18 @@ class SystemBackend(WifiBackend, QObject):
             for path, interfaces in objects.items():
                 information = interfaces.get(BLUEZ + ".Device1")
                 if information is not None and information.get("Adapter") == self.adapter:
-                    devices.append({"id": path, "name": information.get("Alias") or information.get("Name") or information.get("Address", tr(Msg.BLUETOOTH_DEVICE)),
+                    address = information.get("Address", "")
+                    alias = information.get("Alias", "").strip()
+                    if alias.replace("-", ":").casefold() == address.casefold():
+                        alias = ""
+                    name = alias or information.get("Name", "").strip()
+                    devices.append({"id": path, "name": name or tr(Msg.UNNAMED_BLUETOOTH_DEVICE),
+                                    "nameKnown": bool(name), "address": address,
                                     "paired": information.get("Paired", False), "connected": information.get("Connected", False),
                                     "trusted": information.get("Trusted", False), "resolved": information.get("ServicesResolved", False)})
             self.publish("bluetooth", {"available": True, "powered": adapter.get("Powered", False),
                                        "discovering": adapter.get("Discovering", False),
+                                       "scanning": self.adapter == self.discovery_adapter,
                                        "devices": sorted(devices, key=lambda device: (not device["connected"], not device["paired"], device["name"]))})
         except Exception as error:
             self.publish("bluetooth", {"available": False, "powered": False, "devices": [], "discovering": False, "error": error_text(error)})
@@ -536,14 +550,19 @@ class SystemBackend(WifiBackend, QObject):
             await self.set_property(BLUEZ, self.adapter, BLUEZ + ".Adapter1", "Powered", "b", bool(payload["enabled"]))
             await self.refresh_bluetooth()
         elif action == "bluetooth_scan":
-            await self.call(BLUEZ, self.adapter, BLUEZ + ".Adapter1", "StartDiscovery")
-            self.discovery_active = True
-            self.loop.create_task(self._stop_discovery_later())
-            await self.refresh_bluetooth()
+            async with self.discovery_lock:
+                adapter = self.adapter
+                if not adapter:
+                    raise RuntimeError(tr(Msg.NO_BLUETOOTH_ADAPTER))
+                if self.discovery_adapter != adapter:
+                    await self._stop_discovery()
+                    await self.call(BLUEZ, adapter, BLUEZ + ".Adapter1", "StartDiscovery")
+                    self.discovery_adapter = adapter
+                    self.discovery_timeout = self.loop.create_task(self._stop_discovery_later())
+                await self.refresh_bluetooth()
         elif action == "bluetooth_stop":
-            if self.discovery_active:
-                await self.call(BLUEZ, self.adapter, BLUEZ + ".Adapter1", "StopDiscovery")
-                self.discovery_active = False
+            async with self.discovery_lock:
+                await self._stop_discovery()
         elif action in ("bluetooth_connect", "bluetooth_disconnect", "bluetooth_pair"):
             device = payload["id"]
             operation = {"bluetooth_connect": "Connect", "bluetooth_disconnect": "Disconnect", "bluetooth_pair": "Pair"}[action]
@@ -583,13 +602,26 @@ class SystemBackend(WifiBackend, QObject):
         else:
             raise ValueError(tr(Msg.UNKNOWN_SYSTEM_OPERATION))
 
+    def _clear_discovery(self):
+        timeout = self.discovery_timeout
+        self.discovery_timeout = None
+        self.discovery_adapter = None
+        if timeout is not None and timeout is not asyncio.current_task():
+            timeout.cancel()
+
+    async def _stop_discovery(self):
+        if self.discovery_adapter:
+            await self.call(BLUEZ, self.discovery_adapter, BLUEZ + ".Adapter1", "StopDiscovery")
+            self._clear_discovery()
+            if not self.closing:
+                await self.refresh_bluetooth()
+
     async def _stop_discovery_later(self):
         await asyncio.sleep(30)
         try:
             await self._execute("bluetooth_stop", {})
-            await self.refresh_bluetooth()
-        except Exception:
-            pass
+        except Exception as error:
+            self.operationFailed.emit("bluetooth_stop", error_text(error))
 
     async def ask(self, kind, title, body, cancel_error="org.bluez.Error.Rejected", group="bluez", **options):
         token = uuid.uuid4().hex
@@ -640,8 +672,7 @@ class SystemBackend(WifiBackend, QObject):
         async def shutdown():
             self.cancel_prompts(None)
             try:
-                if self.state["bluetooth"].get("discovering"):
-                    await self._execute("bluetooth_stop", {})
+                await self._execute("bluetooth_stop", {})
             except Exception:
                 pass
             for task in asyncio.all_tasks(self.loop) - {asyncio.current_task()}:

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖模态快照、内置打开能力、主题与统一动效时长。
-[OUTPUT]: 提供模态过渡、输入隔离与按能力显示的打开提示。
+[OUTPUT]: 提供模态过渡、蓝牙设备名称换行、菜单点击与打开提示。
 [POS]: Main 的模态视图；输入与操作仍由控制器决策。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -18,10 +18,13 @@ Rectangle {
     readonly property bool shown: !!viewState.modal.kind
     readonly property bool closing: !shown && visible
     readonly property var dialog: shown ? viewState.modal : retainedDialog
+    readonly property bool bluetoothPointerEnabled: shown && (dialog.source === "bluetooth"
+        || dialog.source === "bluetooth-search" || dialog.source === "bluetooth-device")
     readonly property var msg: controller.messageKeys
     readonly property color ink: colors.text
     readonly property color muted: colors.muted
     readonly property color accent: colors.accent
+    readonly property int unlimitedLines: 0x7fffffff
     property string lastDialog: ""
     property bool ready: false
     signal restoreFocus()
@@ -170,8 +173,22 @@ Rectangle {
             objectName: "dialogContent"
             x: dialog.kind === "key-test" ? 20 : 28; y: dialog.kind === "key-test" ? 20 : 26
             width: panel.targetWidth - 2 * x; spacing: dialog.kind === "key-test" ? 8 : dialog.kind === "console-details" ? 16 : 20
-            Text { textFormat: Text.PlainText; id: dialogTitle; width: parent.width; text: dialog.title || ""; font.family: root.fontFamily; font.pixelSize: dialog.kind === "key-test" ? 28 : 32; font.weight: Font.DemiBold; color: root.ink; wrapMode: Text.Wrap; maximumLineCount: dialog.kind === "console-details" ? 1 : 2; elide: Text.ElideRight }
-            Text { textFormat: Text.PlainText; id: dialogBody; visible: !!dialog.body && dialog.kind !== "file-preview"; width: parent.width; text: dialog.body || ""; font.family: root.fontFamily; font.pixelSize: 24; color: root.muted; wrapMode: Text.Wrap; maximumLineCount: 4; elide: Text.ElideRight }
+            Text {
+                id: dialogTitle
+                textFormat: Text.PlainText; width: parent.width; text: dialog.title || ""
+                font.family: root.fontFamily; font.pixelSize: dialog.kind === "key-test" ? 28 : 32
+                font.weight: Font.DemiBold; color: root.ink; wrapMode: Text.Wrap
+                maximumLineCount: dialog.source === "bluetooth-device" ? root.unlimitedLines : dialog.kind === "console-details" ? 1 : 2
+                elide: dialog.source === "bluetooth-device" ? Text.ElideNone : Text.ElideRight
+            }
+            Text {
+                id: dialogBody
+                textFormat: Text.PlainText; visible: !!dialog.body && dialog.kind !== "file-preview"
+                width: parent.width; text: dialog.body || ""
+                font.family: root.fontFamily; font.pixelSize: 24; color: root.muted; wrapMode: Text.Wrap
+                maximumLineCount: dialog.source === "bluetooth-device" ? root.unlimitedLines : 4
+                elide: dialog.source === "bluetooth-device" ? Text.ElideNone : Text.ElideRight
+            }
 
             ConsoleDetails {
                 visible: dialog.kind === "console-details"; width: parent.width
@@ -246,10 +263,11 @@ Rectangle {
                     required property var modelData
                     required property int index
                     property bool singleLine: !!modelData.singleLine
+                    readonly property bool wrapLabel: !!modelData.wrapLabel
                     property bool toggle: typeof modelData.checked === "boolean"
                     property bool pending: !!modelData.pendingAction && (viewState.pending || []).indexOf(modelData.pendingAction) >= 0
                     width: menuList.width - 10
-                    height: singleLine ? Math.max(60, systemOptionLabel.implicitHeight + 20) : Math.max(64, systemOptionText.implicitHeight + 16)
+                    height: singleLine ? Math.max(60, systemOptionText.implicitHeight + 20) : Math.max(64, systemOptionText.implicitHeight + 16)
                     radius: 8
                     color: dialog.index === index ? root.colors.menuSelected : "transparent"
                     border.width: 0
@@ -260,7 +278,9 @@ Rectangle {
                         objectName: "settingOptionIcon"
                         visible: !!modelData.icon
                         x: 15; anchors.verticalCenter: parent.verticalCenter
-                        height: menuOption.singleLine ? systemOptionLabel.implicitHeight : systemOptionText.implicitHeight; width: height
+                        height: menuOption.wrapLabel ? Math.ceil(singleLineIconMeasure.height)
+                            : menuOption.singleLine ? systemOptionLabel.implicitHeight : systemOptionText.implicitHeight
+                        width: height
                         source: visible ? root.desktopIconSource(modelData.icon) : ""
                         sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(height * 2))
                     }
@@ -268,9 +288,23 @@ Rectangle {
                         id: systemOptionText; anchors.verticalCenter: parent.verticalCenter
                         x: modelData.icon ? systemOptionIcon.x + systemOptionIcon.width + 14 : 15
                         width: parent.width - x - 15 - (systemOptionControls.visible ? systemOptionControls.width + 18 : 0); spacing: 4
-                        Text { id: systemOptionLabel; objectName: "settingOptionLabel"; textFormat: Text.PlainText; width: parent.width; text: modelData.label; font.family: root.fontFamily; font.pixelSize: 25; color: root.ink; maximumLineCount: 1; elide: Text.ElideRight }
+                        Text {
+                            id: systemOptionLabel
+                            objectName: "settingOptionLabel"
+                            textFormat: Text.PlainText; width: parent.width; text: modelData.label
+                            font.family: root.fontFamily; font.pixelSize: 25; color: root.ink
+                            wrapMode: menuOption.wrapLabel ? Text.Wrap : Text.NoWrap
+                            maximumLineCount: menuOption.wrapLabel ? root.unlimitedLines : 1
+                            elide: menuOption.wrapLabel ? Text.ElideNone : Text.ElideRight
+                        }
+                        Text {
+                            visible: !!modelData.detail
+                            textFormat: Text.PlainText; width: parent.width; text: modelData.detail || ""
+                            font.family: root.fontFamily; font.pixelSize: 20; color: root.muted; wrapMode: Text.Wrap
+                        }
                         Text { textFormat: Text.PlainText; width: parent.width; visible: !menuOption.singleLine && !!modelData.subtitle; text: modelData.subtitle || ""; font.family: root.fontFamily; font.pixelSize: 24; color: root.muted; wrapMode: modelData.wrapSubtitle ? Text.WrapAnywhere : Text.NoWrap; maximumLineCount: modelData.wrapSubtitle ? 2 : 1; elide: Text.ElideRight }
                     }
+                    FontMetrics { id: singleLineIconMeasure; font: systemOptionLabel.font }
                     Row {
                         id: systemOptionControls
                         objectName: "settingOptionControls"
@@ -318,6 +352,11 @@ Rectangle {
                             text: "›"; textFormat: Text.PlainText
                             font.family: root.fontFamily; font.pixelSize: 25; color: root.muted
                         }
+                    }
+                    MouseArea {
+                        anchors.fill: parent; enabled: root.bluetoothPointerEnabled && !modelData.disabled && !menuOption.pending
+                        cursorShape: Qt.BlankCursor
+                        onClicked: controller.chooseModal(menuOption.index)
                     }
                 }
             }
@@ -407,7 +446,7 @@ Rectangle {
                 labels: [root.tr(msg.CANCEL), root.tr(msg.CONFIRM)]
                 reducedMotion: root.reducedMotion
                 index: dialog.kind === "confirm" ? (dialog.index || 0) : 1
-                mouseEnabled: viewState.page === "windows" && dialog.kind === "confirm"
+                mouseEnabled: dialog.kind === "confirm" && (viewState.page === "windows" || root.bluetoothPointerEnabled)
                 onChosen: function(index) { controller.chooseModal(index) }
             }
 

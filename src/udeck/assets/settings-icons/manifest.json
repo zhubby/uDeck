@@ -34,6 +34,11 @@
       "bytes": 791,
       "sha256": "b6e2b4133ac088ab209ab7a9f7739984a4248fcb0de6f647c71a009df1b627f5"
     },
+    "broadcast-pin.svg": {
+      "source": "package/icons/broadcast-pin.svg",
+      "bytes": 590,
+      "sha256": "5256131b3e2961c48449b3db8b1cb9d070bc39ee75393a544e068cacac51b585"
+    },
     "clock-fill.svg": {
       "source": "package/icons/clock-fill.svg",
       "bytes": 262,
