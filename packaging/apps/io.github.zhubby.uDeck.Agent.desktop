@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Agent
+Name=uDeck Agent
 Comment=Connect to coding agents over ACP
 Comment[zh_CN]=通过 ACP 连接编程 Agent
 Exec=udeck-app agent
