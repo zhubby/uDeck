@@ -94,7 +94,7 @@ NAVIGATION_ACTIONS = {
     "setting", "power-menu", "switcher", "timezone-region", "audio-card", "device", "bluetooth-search",
     "wifi-device", "wifi-connect", "wifi-saved", "wifi-saved-connect", "wifi-profile",
     "wifi-password", "wifi-details", "hotspot-device", "hotspot-name", "hotspot-password",
-    "shortcut-group", "shortcut-detail", "shortcut-record",
+    "shortcut-group", "shortcut-detail", "shortcut-record", "shortcut-help",
     "system-info-detail",
 }
 

@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖真实快捷键弹窗、录制窗口与隔离配置。
-[OUTPUT]: 等待弹窗几何完成，验证按键录制、冲突与边界。
+[OUTPUT]: 验证快捷键单行布局、溢出滚动、只读帮助、录制与冲突。
 [POS]: 快捷键设置的独立离屏探针，不写系统快捷键。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -119,6 +119,65 @@ def run():
             captures.append(name)
 
         try:
+            controller.setPage('home')
+            window.requestActivate()
+            wait_until(lambda: window.isActive() and window.activeFocusItem() is not None)
+            QTest.keyClick(window, Qt.Key_F1)
+            assert controller.modal['source'] == 'quick-settings'
+            QTest.keyClick(window, Qt.Key_Return)
+            assert controller.modal['source'] == 'shortcut-help'
+            capture('shortcut-help')
+            menu = window.findChild(QObject, 'menuList')
+            row = menu.property('currentItem')
+            icons = []
+            items = [row]
+            while items:
+                item = items.pop()
+                if item.objectName() == 'inputPromptIcon' and item.isVisible():
+                    icons.append(item)
+                items.extend(item.childItems())
+            assert {icon.property('keyId') for icon in icons} == {'keyboard_ctrl', 'keyboard_shift', 'keyboard_escape'}
+            wait_until(lambda: all(icon.property('status') == 1 for icon in icons))
+            title = row.findChild(QObject, 'settingOptionLabel')
+            caps = row.findChild(QObject, 'shortcutBindingViewport')
+            assert caps is not None
+            assert caps.x() >= title.mapToItem(row, title.width(), 0).x()
+            assert abs(caps.y() + caps.height() / 2 - row.height() / 2) < 1
+            assert abs(title.mapToItem(row, 0, title.height() / 2).y() - row.height() / 2) < 1
+            assert menu.property('contentHeight') > menu.property('height')
+            last = len(controller.modal['options']) - 1
+            for _ in range(last):
+                QTest.keyClick(window, Qt.Key_Down)
+            assert controller.modal['index'] == last
+            wait_until(lambda: menu.property('contentY') > 0)
+            QTest.keyClick(window, Qt.Key_Escape)
+            assert controller.modal['source'] == 'quick-settings'
+            assert controller.modal['options'][controller.modal['index']]['id'] == 'shortcut-help'
+            QTest.keyClick(window, Qt.Key_Escape)
+            assert controller.navigation.page == 'home' and not controller.modal
+
+            controller._write_shortcut('console', ['C-S-Escape', *[f'C-A-S-W-F{n}' for n in range(5, 12)]])
+            QTest.keyClick(window, Qt.Key_F1)
+            QTest.keyClick(window, Qt.Key_Return)
+            wait_for_dialog()
+            scroll_state = QQmlExpression(QQmlEngine.contextForObject(menu), menu, '''
+                (() => {
+                    const caps = currentItem.children.find(item => item.objectName === "shortcutBindingViewport")
+                    return JSON.stringify([caps.contentX, caps.contentWidth - caps.width])
+                })()
+            ''')
+            _, scroll_limit = json.loads(scroll_state.evaluate()[0])
+            assert scroll_limit > 0
+            for _ in range(8):
+                QTest.keyClick(window, Qt.Key_Right)
+            assert json.loads(scroll_state.evaluate()[0])[0] == scroll_limit
+            QTest.keyClick(window, Qt.Key_Left)
+            assert json.loads(scroll_state.evaluate()[0])[0] < scroll_limit
+            QTest.keyClick(window, Qt.Key_Escape)
+            QTest.keyClick(window, Qt.Key_Escape)
+            controller._write_shortcut('console', None)
+            controller.setPage('settings')
+
             controller.activateSetting('shortcuts')
             capture('groups')
             choose('power')

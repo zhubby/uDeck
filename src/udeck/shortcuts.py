@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖系统动作、配置文件和 labwc 快捷键格式。
-[OUTPUT]: 提供快捷键身份、分组、录制、跨屏移动与配置持久化。
+[OUTPUT]: 提供快捷键身份、分组、键帽提示、录制、跨屏移动与配置持久化。
 [POS]: 系统动作表向设置与 labwc 提供默认绑定。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -141,9 +141,11 @@ def _prompt_keys(sequence):
     return tuple(value for index, key in enumerate(keys) for value in (['+', key] if index else [key]))
 
 
-def key_hint(sequence, title):
+def key_hint(sequence, title=''):
     keys = _prompt_keys(sequence)
-    return {'keys': list(keys or ()), 'label': title if keys else label(sequence) + ' · ' + title}
+    if keys:
+        return {'keys': list(keys), 'label': title}
+    return {'keys': [], 'label': ' · '.join(filter(None, (label(sequence), title)))}
 
 
 def atomic_bytes(path, data, mode=0o600):

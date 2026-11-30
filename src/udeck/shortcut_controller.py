@@ -1,5 +1,5 @@
 """[INPUT]: 依赖系统动作表、显示布局、会话状态和桌面控制器。
-[OUTPUT]: 提供快捷键设置和全局动作分发。
+[OUTPUT]: 提供快捷键设置、带键帽的只读帮助和全局动作分发。
 [POS]: 在活动会话中调用系统服务或输入法控制器。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -52,8 +52,8 @@ class ShortcutControls:
                 'bindings': self.shortcut_store.bindings() if self.shortcut_store else {},
                 'backup': self.shortcut_session.backup if self.shortcut_session else ''}
 
-    def _shortcut_body(self):
-        state = self._shortcut_state()
+    def _shortcut_body(self, state=None):
+        state = self._shortcut_state() if state is None else state
         if state['pending']:
             return tr(Msg.APPLYING_SHORTCUT_CHANGE)
         if state['error']:
@@ -90,6 +90,21 @@ class ShortcutControls:
             status += ' · ' + tr(Msg.FEATURE_UNAVAILABLE)
         return status
 
+    def _shortcut_help_options(self, modal):
+        state = self._shortcut_state()
+        bindings = state['bindings']
+        options = [{'id': action.id, 'label': action.label,
+                    'bindingHints': [key_hint(sequence) for sequence in bindings[action.id]],
+                    'singleLine': True}
+                   for action in ACTIONS if bindings.get(action.id)]
+        if state['pending'] or state['error'] or not state['available']:
+            modal['body'] = self._shortcut_body(state)
+        elif not state['applied']:
+            modal['body'] = tr(Msg.SHORTCUTS_AWAITING_CONFIRMATION)
+        else:
+            modal['body'] = '' if options else tr(Msg.NO_SHORTCUTS_BOUND)
+        return options
+
     def _shortcut_group_options(self, group):
         return [{'id': action.id, 'label': action.label, 'action': 'shortcut-detail', 'actionId': action.id,
                  'subtitle': (binding_label(self.shortcut_store.bindings()[action.id]) + ' · '
@@ -116,7 +131,7 @@ class ShortcutControls:
             return
         for modal in self._modals:
             source = modal.get('source')
-            if source not in ('shortcuts', 'shortcuts-group', 'shortcut-action'):
+            if source not in ('shortcuts', 'shortcuts-group', 'shortcut-action', 'shortcut-help'):
                 continue
             options = modal['options']
             selected = options[min(modal['index'], len(options) - 1)]['id'] if options else ''
@@ -125,6 +140,8 @@ class ShortcutControls:
         self._publish()
 
     def _shortcut_menu_options(self, modal):
+        if modal['source'] == 'shortcut-help':
+            return self._shortcut_help_options(modal)
         if modal['source'] == 'shortcut-action':
             modal['body'] = self._shortcut_status(ACTION_BY_ID[modal['actionId']])
             return self._shortcut_detail_options(modal['actionId'])
@@ -135,7 +152,11 @@ class ShortcutControls:
         action = option.get('action', '')
         if not action.startswith('shortcut-'):
             return False
-        if action == 'shortcut-group':
+        if action == 'shortcut-help':
+            modal = {'source': 'shortcut-help', 'readOnly': True}
+            options = self._shortcut_help_options(modal)
+            self._menu(tr(Msg.SHORTCUT_HELP), options, **modal)
+        elif action == 'shortcut-group':
             group = option['group']
             self._menu(GROUPS[group], self._shortcut_group_options(group), source='shortcuts-group',
                        group=group, body=self._shortcut_body())

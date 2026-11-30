@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖内置应用启动边界、系统后端、显示模式、输入法与窗口服务。
-[OUTPUT]: 提供轻量视图、系统设置、蓝牙搜索弹层、局部导航与 Console 模态操作。
+[OUTPUT]: 提供系统弹层、局部导航与快捷键帮助滚动信号。
 [POS]: 桌面交互入口；运行采样和进程终止由 runtime_console 承担。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -66,6 +66,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
     networkAccessFinished = Signal(object)
     sharingFinished = Signal(object)
     filePreviewScroll = Signal(int)
+    shortcutHelpScroll = Signal(int)
     screenshotFinished = Signal(object)
 
     def __init__(self, backend, window_service=None, config=None, catalog=None, mock=False, *, defer_startup=False):
@@ -317,8 +318,10 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
 
     def _quick_options(self):
         controls = {"volume", "brightness", "output", "microphone", "wifi", "hotspot", "bluetooth", "sharing", "battery", "input", "key-test", "language", "input-method", "theme", "timezone", "ui-sounds"}
-        return [{"label": entry["name"], "subtitle": entry["subtitle"], "action": "setting", "id": entry["id"],
-                 "icon": entry["icon"], "checked": entry.get("checked"), "disabled": entry.get("disabled", False)} for entry in self._settings() if entry["id"] in controls] + [
+        return [{"id": "shortcut-help", "label": tr(Msg.SHORTCUT_HELP), "action": "shortcut-help"}] + [
+            {"label": entry["name"], "subtitle": entry["subtitle"], "action": "setting", "id": entry["id"],
+             "icon": entry["icon"], "checked": entry.get("checked"), "disabled": entry.get("disabled", False)}
+            for entry in self._settings() if entry["id"] in controls] + [
             {"label": tr(Msg.POWER_AND_SESSION), "action": "power-menu"}, {"label": tr(Msg.CONSOLE), "action": "switcher"}]
 
     @Slot(str, result=bool)
@@ -481,7 +484,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
                 modal["body"] = self._timezone_body()
             elif source == "quick-settings":
                 options = self._quick_options()
-            elif source in ('shortcuts', 'shortcuts-group', 'shortcut-action'):
+            elif source in ('shortcuts', 'shortcuts-group', 'shortcut-action', 'shortcut-help'):
                 options = self._shortcut_menu_options(modal)
             else:
                 continue
@@ -1078,14 +1081,16 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
                 modal["index"] = move_index(modal["index"], action, len(options))
                 if modal["index"] != previous:
                     self.feedback("navigate")
-            elif action == "accept" and options:
+            elif modal.get("source") == "shortcut-help" and action in ("left", "right"):
+                self.shortcutHelpScroll.emit(-1 if action == "left" else 1)
+            elif action == "accept" and options and not modal.get("readOnly"):
                 self.feedback("accept")
                 option = options[min(modal["index"], len(options) - 1)]
                 if option.get("disabled"):
                     self.feedback("error")
                     self.notify(option.get("reason") or tr(Msg.THIS_ITEM_IS_CURRENTLY_UNAVAILABLE))
                     return
-                keep_parent = modal.get('source', '').startswith('sharing') or modal.get('source') in ('console', 'shortcuts', 'shortcuts-group', 'shortcut-action', 'system-info', 'input-method') or (modal.get("source") == "quick-settings" and option.get("id") in ("theme", "timezone", "key-test", "ui-sounds", "hotspot", "shortcuts", "sharing", "input-method"))
+                keep_parent = modal.get('source', '').startswith('sharing') or modal.get('source') in ('console', 'shortcuts', 'shortcuts-group', 'shortcut-action', 'system-info', 'input-method') or (modal.get("source") == "quick-settings" and option.get("id") in ("theme", "timezone", "key-test", "ui-sounds", "hotspot", "shortcuts", "shortcut-help", "sharing", "input-method"))
                 if modal.get("source") not in ("wifi", "wifi-device", "wifi-saved", "wifi-network", "wifi-profiles", "wifi-details", "hotspot", "hotspot-device", "bluetooth", "bluetooth-search", "volume", "display", "language", "theme", "timezone-areas", "timezone-cities", "audio-input", "audio-output", "audio-cards", "audio-profiles") and not keep_parent:
                     self._pop()
                 self._execute_option(option)

@@ -1,5 +1,5 @@
 """[INPUT]: 依赖桌面控制器、模拟服务和会话状态。
-[OUTPUT]: 验证快捷键设置、冲突和全局动作分发。
+[OUTPUT]: 验证快捷键设置、只读帮助、冲突和全局动作分发。
 [POS]: 通过桌面入口检查锁屏与焦点行为。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -11,6 +11,7 @@ from PySide6.QtCore import QCoreApplication
 
 from udeck.controller import ShellController
 from udeck.core import ConfigStore
+from udeck.i18n import Msg, tr
 from udeck.mock import MockBackend
 
 
@@ -20,7 +21,49 @@ def create(tmp_path):
 
 
 def choose(controller, identifier):
-    controller.chooseModal(next(i for i, option in enumerate(controller.modal['options']) if option['id'] == identifier))
+    controller.chooseModal(next(i for i, option in enumerate(controller.modal['options']) if option.get('id') == identifier))
+
+
+def test_quick_settings_help_shows_current_bindings_and_returns_to_its_entry(tmp_path):
+    app, controller = create(tmp_path)
+    try:
+        controller.setPage('home')
+        controller.setShortcut('cycle-input-method', 'Ctrl+Alt+F12', 0)
+        controller.dispatch('quick-settings')
+        quick_menu = controller.modal['key']
+        choose(controller, 'shortcut-help')
+        assert controller.modal['source'] == 'shortcut-help'
+        assert controller.modal['readOnly']
+        options = {row['id']: row['bindingHints'] for row in controller.modal['options']}
+        assert options['cycle-input-method'] == [
+            {'keys': ['keyboard_ctrl', '+', 'keyboard_alt', '+', 'keyboard_f12'], 'label': ''},
+        ]
+        assert options['screenshot'] == [
+            {'keys': ['keyboard_ctrl', '+', 'keyboard_alt', '+', 'keyboard_p'], 'label': ''},
+            {'keys': ['keyboard_printscreen'], 'label': ''},
+        ]
+        assert options['quick-settings'] == [
+            {'keys': ['keyboard_ctrl', '+', 'keyboard_alt', '+', 'keyboard_s'], 'label': ''},
+            {'keys': [], 'label': tr(Msg.POWER_KEY)},
+        ]
+        assert 'poweroff' not in options
+
+        controller.dispatch('down')
+        selected = controller.modal['options'][controller.modal['index']]['id']
+        controller.dispatch('accept')
+        assert controller.modal['source'] == 'shortcut-help'
+        assert not controller.backend.actions
+        controller._write_shortcut('cycle-input-method', [])
+        assert all(row['id'] != 'cycle-input-method' for row in controller.modal['options'])
+        assert controller.modal['options'][controller.modal['index']]['id'] == selected
+        controller.dispatch('back')
+        assert controller.modal['key'] == quick_menu
+        assert controller.modal['options'][controller.modal['index']]['id'] == 'shortcut-help'
+        controller.dispatch('back')
+        assert controller.navigation.page == 'home' and not controller.modal
+    finally:
+        controller.close()
+    assert app
 
 
 def test_settings_lists_unbound_actions_and_edit_keeps_menu_position(tmp_path):

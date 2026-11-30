@@ -13,7 +13,7 @@ battery.py: 电池测量读取与展示数据。
 cli.py: 命令入口、诊断与桌面会话动作请求。
 compatibility.py: 输入预释放、原生窗口恢复与相对指针路由。
 console.py: 全局 Console 面板、受控引擎授权与原生焦点恢复。
-controller.py: 桌面交互编排；局部选择、轻量视图和系统弹层，含蓝牙搜索。
+controller.py: 桌面交互编排；选项导航、蓝牙搜索与快捷键帮助滚动。
 core.py: 导航、偏好存储和主题语言基础。
 cursor.py: 观察合成器鼠标位置，提供圆点与点击反馈。
 desktop.py: 桌面元数据索引、Exec 解析与固定内置模块启动。
@@ -63,10 +63,10 @@ session_shortcuts.py: 共用系统动作表的离线快捷键工具。
 share_settings.py: 共享偏好保存的事务与回滚。
 sharing.py: 共享菜单、草稿与状态去重；隐藏且已关闭的服务停止查询。
 sharing_messages.py: 共享服务错误到界面消息的转换。
-shortcut_controller.py: 系统快捷键设置与活动会话动作分发。
+shortcut_controller.py: 系统快捷键设置、只读帮助键帽与活动会话动作分发。
 shortcut_recorder.py: 临时抑制 labwc 快捷键的录制窗口。
 shortcut_session.py: 串行协调快捷键变更与方向隔离。
-shortcuts.py: 系统动作表、默认绑定与 labwc 快捷键生成，跨屏移动随独立会话启用。
+shortcuts.py: 系统动作表、默认绑定、键帽提示与 labwc 快捷键生成。
 smb_files/: Samba 共享服务与访问边界。
 sounds.py: 前台音效、单事件合并与独立线程调度；复用持续音频流。
 system_info.py: 硬件和操作系统信息读取。

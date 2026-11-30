@@ -67,7 +67,7 @@ settings_icons_probe.py: 独立进程探针，验证设置图标、布局和蓝�
 settings_qml_probe.py: 等待过渡完成，校验设置、系统信息和按键测试布局。
 sharing_qml_probe.py: 独立进程探针，验证 sharing_qml 流程。
 test_sharing_daemon_polling.py: 关闭时零网络发现、启用后撤销检查和按需状态回归。
-shortcuts_qml_probe.py: 等待弹窗几何终态，验证快捷键录制、冲突与边界。
+shortcuts_qml_probe.py: 验证快捷键单行布局、横向滚动、录制与冲突。
 system_device_probe.py: 独立进程探针，验证 system_device 流程。
 terminal_appearance_probe.py: 独立进程探针，验证 terminal_appearance 流程。
 terminal_application_probe.py: 独立进程探针，验证 terminal_application 流程。
@@ -173,7 +173,7 @@ test_session_shortcuts.py: 快捷键备份、幂等写入与固定 Console 切�
 test_settings_menus.py: 设置作用域、菜单焦点、输入法回读与蓝牙搜索。
 test_settings_qml.py: pytest 回归入口，验证 settings_qml 边界。
 test_sharing_controls.py: pytest 回归入口，验证 sharing_controls 边界。
-test_shortcut_controls.py: 快捷键设置、冲突转移、锁屏与动作分发回归。
+test_shortcut_controls.py: 快捷键设置、只读帮助、冲突转移、锁屏与动作分发回归。
 test_shortcut_session.py: pytest 回归入口，验证 shortcut_session 边界。
 test_shortcuts.py: 快捷键格式、持久化与固定内置命令回归。
 test_shortcuts_qml.py: pytest 回归入口，验证 shortcuts_qml 边界。

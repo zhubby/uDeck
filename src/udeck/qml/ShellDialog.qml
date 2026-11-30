@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖模态快照、内置打开能力、主题与统一动效时长。
-[OUTPUT]: 提供模态过渡、蓝牙设备名称换行、菜单点击与打开提示。
+[OUTPUT]: 提供模态过渡、蓝牙名称换行、单行快捷键与横向滚动。
 [POS]: Main 的模态视图；输入与操作仍由控制器决策。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -248,6 +248,12 @@ Rectangle {
                 interactive: false
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ScrollBar { palette: root.colors.controls; policy: ScrollBar.AsNeeded; interactive: false }
+                Connections {
+                    target: controller
+                    function onShortcutHelpScroll(direction) {
+                        menuList.currentItem?.scrollBindings(direction)
+                    }
+                }
                 SelectionViewport {
                     id: menuViewport; view: menuList
                     active: root.shown && menuList.visible; reducedMotion: root.reducedMotion
@@ -264,6 +270,14 @@ Rectangle {
                     required property int index
                     property bool singleLine: !!modelData.singleLine
                     readonly property bool wrapLabel: !!modelData.wrapLabel
+                    readonly property bool selected: dialog.index === index
+                    function scrollBindings(direction) {
+                        const limit = bindingViewport.contentWidth - bindingViewport.width
+                        if (limit > 0)
+                            bindingViewport.contentX = Math.max(0, Math.min(limit,
+                                bindingViewport.contentX + direction * bindingViewport.width * 0.75))
+                    }
+                    onSelectedChanged: if (!selected) bindingViewport.contentX = 0
                     property bool toggle: typeof modelData.checked === "boolean"
                     property bool pending: !!modelData.pendingAction && (viewState.pending || []).indexOf(modelData.pendingAction) >= 0
                     width: menuList.width - 10
@@ -287,7 +301,9 @@ Rectangle {
                     Column {
                         id: systemOptionText; anchors.verticalCenter: parent.verticalCenter
                         x: modelData.icon ? systemOptionIcon.x + systemOptionIcon.width + 14 : 15
-                        width: parent.width - x - 15 - (systemOptionControls.visible ? systemOptionControls.width + 18 : 0); spacing: 4
+                        width: parent.width - x - 15 - (bindingViewport.visible ? bindingViewport.width + 18
+                            : systemOptionControls.visible ? systemOptionControls.width + 18 : 0)
+                        spacing: 4
                         Text {
                             id: systemOptionLabel
                             objectName: "settingOptionLabel"
@@ -303,6 +319,50 @@ Rectangle {
                             font.family: root.fontFamily; font.pixelSize: 20; color: root.muted; wrapMode: Text.Wrap
                         }
                         Text { textFormat: Text.PlainText; width: parent.width; visible: !menuOption.singleLine && !!modelData.subtitle; text: modelData.subtitle || ""; font.family: root.fontFamily; font.pixelSize: 24; color: root.muted; wrapMode: modelData.wrapSubtitle ? Text.WrapAnywhere : Text.NoWrap; maximumLineCount: modelData.wrapSubtitle ? 2 : 1; elide: Text.ElideRight }
+                    }
+                    Flickable {
+                        id: bindingViewport
+                        objectName: "shortcutBindingViewport"
+                        visible: !!modelData.bindingHints
+                        anchors.right: parent.right; anchors.rightMargin: 15
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(contentWidth, Math.max(0, parent.width - systemOptionText.x - 33
+                            - Math.min(systemOptionLabel.implicitWidth, parent.width * 0.45)))
+                        height: bindingRow.height
+                        contentWidth: bindingRow.implicitWidth
+                        contentHeight: height
+                        flickableDirection: Flickable.HorizontalFlick
+                        boundsBehavior: Flickable.StopAtBounds
+                        interactive: contentWidth > width
+                        clip: interactive
+                        ScrollBar.horizontal: ScrollBar {
+                            palette: root.colors.controls
+                            policy: menuOption.selected ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                            active: true
+                            interactive: false
+                            height: 4
+                            parent: menuOption
+                            anchors.left: bindingViewport.left
+                            anchors.right: bindingViewport.right
+                            anchors.top: bindingViewport.bottom
+                            anchors.topMargin: 2
+                        }
+                        Row {
+                            id: bindingRow
+                            spacing: 8
+                            Repeater {
+                                model: modelData.bindingHints || []
+                                delegate: InputPrompt {
+                                    required property var modelData
+                                    required property int index
+                                    keys: index === 0 ? modelData.keys : ["/"].concat(modelData.keys)
+                                    label: modelData.label
+                                    fontFamily: root.fontFamily
+                                    textColor: root.muted
+                                    iconSize: 30
+                                }
+                            }
+                        }
                     }
                     FontMetrics { id: singleLineIconMeasure; font: systemOptionLabel.font }
                     Row {
@@ -454,7 +514,11 @@ Rectangle {
                 id: modalFooter; width: parent.width
                 objectName: "modalFooter"
                 fontFamily: root.fontFamily; textColor: root.muted; fontSize: 22
-                hints: dialog.fileTaskId && dialog.kind === "progress" ? [
+                hints: dialog.readOnly ? (menuList.contentHeight > menuList.height ? [
+                    {keys: ["keyboard_arrows"], label: root.tr(msg.SCROLL)}
+                ] : []).concat([
+                    {keys: ["gamecube_button_color_b", "/", "keyboard_escape"], label: root.tr(msg.BACK)}
+                ]) : dialog.fileTaskId && dialog.kind === "progress" ? [
                     {keys: ["gamecube_button_color_a", "/", "keyboard_enter"], label: root.tr(msg.RUN_IN_BACKGROUND)},
                     {keys: ["gamecube_button_color_b", "/", "keyboard_escape"], label: root.tr(msg.CANCEL_TASK)}
                 ] : dialog.kind === "file-preview" ? (dialog.previewType === "text" ? [
