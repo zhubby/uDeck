@@ -1,6 +1,6 @@
 """
-[INPUT]: 依赖 Fcitx 5 会话 D-Bus 和 Qt 信号。
-[OUTPUT]: 提供当前输入法、待切换项与输入法组循环切换。
+[INPUT]: 依赖 Fcitx 5 会话 D-Bus、Qt 信号和桌面主题。
+[OUTPUT]: 提供输入法组切换、候选窗主题同步与字体配置。
 [POS]: 结合 Fcitx 5 输入上下文和输入法组回读选择。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -14,6 +14,9 @@ from PySide6.QtCore import QObject, Signal, Slot
 
 SERVICE = "org.fcitx.Fcitx5"
 INTERFACE = "org.fcitx.Fcitx.Controller1"
+CLASSIC_UI = "fcitx://config/addon/classicui"
+CANDIDATE_THEMES = {"classic": "udeck-classic", "dark": "udeck-dark"}
+CANDIDATE_FONT = "LXGW WenKai Screen 13"
 CURRENT_INTERVAL = 0.4
 GROUP_INTERVAL = 3
 RETRY_INTERVAL = 2
@@ -35,7 +38,7 @@ class InputMethodController(QObject):
     selectionFailed = Signal()
     _stateReceived = Signal(object, str, bool, str)
 
-    def __init__(self, parent=None, *, mock=False):
+    def __init__(self, parent=None, *, mock=False, theme=None):
         super().__init__(parent)
         self.available = mock
         self.current_id = ""
@@ -49,6 +52,7 @@ class InputMethodController(QObject):
         self._requested = ""
         self._cycle_steps = 0
         self._reload_group = False
+        self._candidate_theme = CANDIDATE_THEMES.get(theme)
         self._stateReceived.connect(self._publish)
         if mock:
             self._publish(
@@ -63,6 +67,11 @@ class InputMethodController(QObject):
 
     def refresh(self):
         self._submit(self._schedule_refresh)
+
+    def set_theme(self, theme):
+        if self._candidate_theme is not None and theme in CANDIDATE_THEMES:
+            self._candidate_theme = CANDIDATE_THEMES[theme]
+            self._submit(self._schedule_refresh)
 
     def select_input_method(self, method_id: str) -> bool:
         if self._closed or not self.available or not any(item["id"] == method_id for item in self.choices):
@@ -161,6 +170,9 @@ class InputMethodController(QObject):
 
     async def _read_session(self, bus):
         owner = ""
+        applied_theme = None
+        theme_attempt = None
+        theme_retry_at = 0
         installed = []
         refresh_at = 0
         pending = ""
@@ -201,11 +213,20 @@ class InputMethodController(QObject):
                         refresh_at = self._loop.time() + GROUP_INTERVAL
                     pending = ""
                 self._stateReceived.emit(group.choices, current_id, True, pending)
+                theme = self._candidate_theme
+                target = (owner, theme)
+                if (theme and target != applied_theme
+                        and (target != theme_attempt or self._loop.time() >= theme_retry_at)):
+                    theme_attempt = target
+                    applied_theme = target if await _apply_candidate_theme(bus, owner, theme) else None
+                    theme_retry_at = self._loop.time() + GROUP_INTERVAL
                 delay = CURRENT_INTERVAL
             except LookupError:
                 failed = bool(pending or steps)
                 pending = ""
                 owner = ""
+                applied_theme = None
+                theme_attempt = None
                 self._stateReceived.emit([], "", False, "")
                 delay = RETRY_INTERVAL
             if failed:
@@ -214,6 +235,22 @@ class InputMethodController(QObject):
                 await asyncio.wait_for(self._wake.wait(), delay)
             except TimeoutError:
                 pass
+
+
+async def _apply_candidate_theme(bus, owner, theme):
+    from dbus_next import Variant
+
+    desired = {"Theme": theme, "DarkTheme": theme, "Font": CANDIDATE_FONT}
+    current = await _call(bus, owner, "GetConfig", "s", [CLASSIC_UI])
+    if current is None:
+        return False
+    values = current.body[0].value
+    options = {key: Variant("s", value) for key, value in desired.items()
+               if getattr(values.get(key), "value", None) != value}
+    if not options:
+        return True
+    reply = await _call(bus, owner, "SetConfig", "sv", [CLASSIC_UI, Variant("a{sv}", options)])
+    return reply is not None
 
 
 async def _call(bus, destination, method, signature="", body=None):

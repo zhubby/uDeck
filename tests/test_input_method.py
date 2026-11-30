@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖隔离的 Fcitx 5 控制器回复与输入法服务。
-[OUTPUT]: 验证候选列表、循环切换、延迟应用和服务读回。
+[OUTPUT]: 验证输入法组切换、延迟应用和候选窗主题同步。
 [POS]: 输入法后端回归；模拟会话总线，不访问用户配置。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -9,8 +9,41 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from dbus_next import Variant
 
 from udeck import input_method
+
+
+def test_candidate_theme_updates_both_fcitx_color_scheme_slots(monkeypatch):
+    options = {key: Variant("s", value) for key, value in {
+        "Theme": "default", "DarkTheme": "default-dark", "Font": "Sans 13", "Vertical Candidate List": "True",
+    }.items()}
+    writes = []
+
+    async def call(bus, owner, method, signature, body):
+        assert owner == ":1.4"
+        assert body[0] == "fcitx://config/addon/classicui"
+        if method == "GetConfig":
+            assert signature == "s"
+            return SimpleNamespace(body=[Variant("a{sv}", options), []])
+        assert method == "SetConfig" and signature == "sv"
+        writes.append(body[1].value)
+        options.update(body[1].value)
+        return SimpleNamespace(body=[])
+
+    monkeypatch.setattr(input_method, "_call", call)
+
+    async def verify():
+        assert await input_method._apply_candidate_theme(None, ":1.4", "udeck-classic")
+        assert await input_method._apply_candidate_theme(None, ":1.4", "udeck-classic")
+        assert await input_method._apply_candidate_theme(None, ":1.4", "udeck-dark")
+
+    asyncio.run(verify())
+    assert [{key: value.value for key, value in write.items()} for write in writes] == [
+        {"Theme": "udeck-classic", "DarkTheme": "udeck-classic", "Font": "LXGW WenKai Screen 13"},
+        {"Theme": "udeck-dark", "DarkTheme": "udeck-dark"},
+    ]
+    assert options["Vertical Candidate List"].value == "True"
 
 
 def test_fcitx_lists_and_enables_installed_input_methods(monkeypatch):

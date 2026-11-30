@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖内置应用启动边界、系统后端、显示模式、输入法与窗口服务。
-[OUTPUT]: 提供系统弹层、局部导航与快捷键帮助滚动信号。
+[OUTPUT]: 提供系统弹层、局部导航、快捷键帮助与输入法主题同步。
 [POS]: 桌面交互入口；运行采样和进程终止由 runtime_console 承担。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -77,7 +77,8 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
         self.language = self.config.data["preferences"]["language"]
         self.theme = self.config.data["preferences"]["theme"]
         self.mock = mock
-        self.input_method = InputMethodController(self, mock=mock)
+        input_theme = self.theme if os.environ.get("UDECK_SESSION") == "1" else None
+        self.input_method = InputMethodController(self, mock=mock, theme=input_theme)
         self.navigation = Navigation(self.config.data["focus"])
         self.catalog = catalog or DesktopCatalog(locale=self.language)
         self.applications = [] if defer_startup else self._native_applications(mock_apps() if mock else self.catalog.entries())
@@ -312,6 +313,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
             self.notify(tr(Msg.COULD_NOT_SAVE_THEME_SETTINGS_ERROR, error=error_text(error)))
             return False
         self.theme = theme
+        self.input_method.set_theme(theme)
         self._refresh_open_menu()
         self._publish()
         return True

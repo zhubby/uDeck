@@ -32,6 +32,8 @@ packaging/bin/udeck-session usr/bin
 packaging/bin/udeck-preflight usr/bin
 packaging/session usr/libexec/udeck
 packaging/labwc usr/share/udeck
+packaging/fcitx5/udeck-classic usr/share/fcitx5/themes
+packaging/fcitx5/udeck-dark usr/share/fcitx5/themes
 packaging/udeck.desktop usr/share/wayland-sessions
 packaging/io.github.zhubby.uDeck.desktop usr/share/applications
 packaging/udeck.svg usr/share/icons/hicolor/scalable/apps

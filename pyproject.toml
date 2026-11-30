@@ -41,6 +41,8 @@ where = ["src"]
 
 [tool.setuptools.data-files]
 "share/udeck-terminal/color-schemes" = ["packaging/terminal.colorscheme", "packaging/terminal-dark.colorscheme"]
+"share/fcitx5/themes/udeck-classic" = ["packaging/fcitx5/udeck-classic/*"]
+"share/fcitx5/themes/udeck-dark" = ["packaging/fcitx5/udeck-dark/*"]
 
 [tool.setuptools.package-data]
 udeck = ["qml/*.qml", "locales/*.json", "fonts/*.ttf", "fonts/*.txt", "fonts/*.json", "fonts/*.md", "assets/input-prompts/*", "assets/interface-sounds/*", "assets/file-icons/*", "assets/home-icons/*", "assets/settings-icons/*", "assets/branding/*"]

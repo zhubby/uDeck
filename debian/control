@@ -114,6 +114,7 @@ Depends:
  fcitx5,
  fcitx5-frontend-qt6,
  fcitx5-pinyin,
+ fontconfig,
  lxpolkit,
  dbus-user-session,
  xdg-desktop-portal-wlr,

@@ -36,7 +36,7 @@ hotspot_controller.py: 热点菜单与按钮导航。
 i18n.py: 稳定消息标识、翻译和错误文案渲染。
 icons.py: 随包图像与应用图标提供器。
 input.py: sysfs 预筛选、启动按键隔离、事件投递开关与交接重试。
-input_method.py: 查询 Fcitx 5 输入法，按当前组循环，等待文本焦点并回读切换。
+input_method.py: 切换 Fcitx 5 输入法，配置候选窗皮肤和霞鹜文楷。
 interface_audio.py: 单条复用 PCM 音频流、空闲暂停、字节写入与设备恢复。
 ipc_client.py: 无 Qt 依赖的已有实例启动转发。
 key_test.py: 诊断弹窗中的按键边沿观测。
