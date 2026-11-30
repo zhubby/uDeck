@@ -1,3 +1,13 @@
+udeck (1.0.5) unstable; urgency=medium
+
+  * Add uDeck Agent with native ACP sessions and custom model connections.
+  * Add shortcut help to Quick Settings and expose Fcitx input settings.
+  * Add HDMI mirroring and extension. Improve Bluetooth discovery and pairing.
+  * Refresh music playback and video library views. Improve long-GOP TS seeking.
+  * Share trackball motion across built-in apps and report PSS in Console.
+
+ -- uDeck Project <zhubby@users.noreply.github.com>  Mon, 30 Nov 2026 11:25:38 +0800
+
 udeck (1.0.4) unstable; urgency=medium
 
   * Create release directories as the runner before starting the root builder.
