@@ -54,7 +54,7 @@ def test_video_pointer_wakes_controls_without_stealing_buttons_or_slider(tmp_pat
 
 @pytest.mark.parametrize("width,height", [(800, 500), (960, 600), (1280, 720)])
 @pytest.mark.parametrize("language", ["en", "zh_CN"])
-def test_music_controls_fit_clipped_surface_and_long_metadata_can_scroll(
+def test_music_controls_and_truncated_metadata_fit_the_player(
     tmp_path, width, height, language,
 ):
     run_probe(tmp_path, "music", "layout", width, height, language)

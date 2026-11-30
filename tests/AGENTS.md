@@ -211,7 +211,7 @@ test_wireless_status.py: pytest 回归入口，验证 wireless_status 边界。
 test_wireless_status_qml.py: pytest 回归入口，验证 wireless_status_qml 边界。
 theme_qml_probe.py: 稳定布局后的跨窗口主题、字体与滚动保留探针。
 timezone_device_probe.py: 独立进程探针，验证 timezone_device 流程。
-ui_interaction_probe.py: 独立进程探针，验证 ui_interaction 流程。
+ui_interaction_probe.py: 独立进程探针，验证输入、播放控件与布局边界。
 video_subtitle_probe.py: 独立进程探针，验证 video_subtitle 流程。
 wifi_device_probe.py: 独立进程探针，验证 wifi_device 流程。
 wifi_management_device_probe.py: 独立进程探针，验证 wifi_management_device 流程。

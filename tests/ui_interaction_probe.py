@@ -1,4 +1,9 @@
-"""Real Qt Quick input, playback, pointer and layout regression scenarios."""
+"""
+[INPUT]: 依赖真实 Qt Quick 界面和隔离的媒体样本。
+[OUTPUT]: 验证按键重复、合成输入、播放控件和布局边界。
+[POS]: 应用交互回归的独立进程探针。
+[PROTOCOL]: Update this header on change, then check AGENTS.md
+"""
 
 import json
 import math
@@ -135,12 +140,6 @@ def playback():
             return loader.property("item")
         QTest.qWait(20)
     raise AssertionError("The original media fixture did not start playback")
-
-
-def buttons(item):
-    return [child for child in item.findChildren(QObject)
-            if child.metaObject().indexOfSignal("activated()") >= 0
-            and child.metaObject().indexOfProperty("selected") >= 0]
 
 
 def position(item, horizontal=0.5, vertical=0.5):
@@ -284,7 +283,9 @@ def test_repeat():
         settle()
     QTest.keyRelease(window, Qt.Key.Key_Return)
     assert states == ["PausedState"], f"A held Enter toggled playback repeatedly: {states}"
-    for direction, expected in (("Up", 0), ("Down", 1)):
+    initial = controller.player_commands.index("play-pause")
+    assert controller.controls == initial
+    for direction, expected in (("Up", initial - 1), ("Down", initial)):
         QApplication.sendEvent(window, QKeyEvent(QEvent.Type.KeyPress, getattr(Qt.Key, "Key_" + direction),
                                                  Qt.KeyboardModifier.NoModifier, "", True, 1))
         assert controller.controls == expected, "Directional auto-repeat stopped navigating"
@@ -562,7 +563,8 @@ def test_pointer():
     QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=QPoint(300, 200))
     settle()
     assert controller.controls_visible, "A click without movement did not restore controls"
-    pause = buttons(surface)[1]
+    pause = next(child for child in surface.findChildren(QObject)
+                 if child.property("command") == "play-pause")
     QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=position(pause))
     settle()
     assert not controller.media.snapshot()["playing"], "Pointer monitoring consumed a playback button click"
@@ -589,28 +591,28 @@ def test_layout():
     surface = loader.property("item")
     assert surface is not None
     QTest.qWait(150)
-    playback_buttons = buttons(surface)
-    assert len(playback_buttons) == 3
-    shuffle_label = controller.translate(controller.messageKeys["SHUFFLE"], controller.language) + ":"
+    playback_controls = [surface.findChild(QObject, name) for name in (
+        "musicPrevious", "musicPlayPause", "musicNext", "musicMute", "musicVolume",
+    )]
+    assert all(item is not None and item.isVisible() for item in playback_controls)
+    shuffle_label = controller.translate(controller.messageKeys["SHUFFLE"], controller.language) + " · "
     status = next(child for child in surface.findChildren(QObject)
                   if str(child.property("text") or "").startswith(shuffle_label))
     assert window.grabWindow().save(str(directory / "music-short-title.png"))
-    for button in [*playback_buttons, status]:
-        assert_contained(button, surface)
+    for item in [*playback_controls, status]:
+        assert_contained(item, surface)
     controller.current.update(title="Long original album title " * 20,
                               artist="Long artist metadata " * 20, album="Original album")
     controller.publish()
     settle()
     key("Up")
-    for button in playback_buttons:
-        assert_contained(button, surface)
-    scroll = next((child for child in surface.findChildren(QObject)
-                   if child.metaObject().indexOfProperty("contentY") >= 0), None)
-    if scroll is not None:
-        scroll.setProperty("contentY", max(0, scroll.property("contentHeight") - scroll.height()))
-        settle()
-    for button in [*playback_buttons, status]:
-        assert_contained(button, surface)
+    for field in ("title", "artist"):
+        item = next(child for child in surface.findChildren(QObject)
+                    if child.property("text") == controller.current[field])
+        assert item.property("truncated"), field
+        assert_contained(item, surface)
+    for item in [*playback_controls, status]:
+        assert_contained(item, surface)
     assert window.grabWindow().save(str(directory / "music-long-title.png"))
 
 
