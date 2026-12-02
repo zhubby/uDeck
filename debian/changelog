@@ -1,3 +1,14 @@
+udeck (1.1.0) unstable; urgency=medium
+
+  * Split Agent into a session sidebar and a chat history with message bubbles.
+  * Show Thinking only while waiting for a reply and add an icon-labelled Send.
+  * Improve gamepad session selection, message reading, paging and draft input.
+  * Restore the shared system status header across built-in applications.
+  * Follow uDeck themes in Fcitx candidate windows and fit compact game details.
+  * Wait for an observed scroll frame when testing navigation reversal.
+
+ -- uDeck Project <zhubby@users.noreply.github.com>  Wed, 02 Dec 2026 07:18:25 +0000
+
 udeck (1.0.5) unstable; urgency=medium
 
   * Add uDeck Agent with native ACP sessions and custom model connections.
