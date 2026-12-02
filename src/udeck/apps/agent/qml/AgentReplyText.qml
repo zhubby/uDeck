@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖回复文本、流式状态和共享主题。
-[OUTPUT]: 提供按文字边界吐字、文本选择和带代码样式的安全 Markdown 排版。
+[OUTPUT]: 提供按文字边界吐字、文本选择和气泡内换行的 Markdown 排版。
 [POS]: 会话正文渲染层。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -70,7 +70,7 @@ TextEdit {
     }
 
     function codeBlock(lines) {
-        return "<pre style='font-family:monospace; margin-top:6px; margin-bottom:6px; color:" + codeInk
+        return "<pre style='white-space:pre-wrap; font-family:monospace; margin-top:6px; margin-bottom:6px; color:" + codeInk
             + "; background-color:" + codeSurface + "'>" + escapeHtml(lines.join("\n")) + "</pre>"
     }
 

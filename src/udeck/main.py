@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖系统服务、桌面控制器、输入路由和源码缓存标识。
-[OUTPUT]: 提供桌面窗口、显示前输入释放、会话 D-Bus 与设备生命周期。
+[OUTPUT]: 提供桌面窗口、显示前输入释放、系统状态查询与设备生命周期。
 [POS]: 桌面图形入口；创建 Qt 窗口前隔离编译缓存。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -33,6 +33,7 @@ from .performance import InteractionTrace
 from .pointer import PointerGuard
 from .qml_cache import configure_qml_cache
 from .sounds import InterfaceSounds
+from .wifi import wifi_indicators, wifi_summary
 from .windows import APP_ID, WindowService
 
 CONTROL_PATH = "/io/github/zhubby/uDeck"
@@ -125,6 +126,22 @@ class Control(QObject):
     @Slot(str, result=str)
     def NativeInputState(self, app_id):
         return json.dumps(self.suite_broker.state(app_id))
+
+    @Slot(result=str)
+    def SystemStatus(self):
+        data = self.controller.data
+        battery, bluetooth = data["battery"], data["bluetooth"]
+        return json.dumps(render({
+            "clock": self.controller.currentTime(),
+            "inputMethod": self.controller.inputMethodStatus,
+            "busy": self.controller.busy,
+            "busyLabel": self.controller.busy_label,
+            "wifiSummary": wifi_summary(data["wifi"]),
+            "wifiIndicators": wifi_indicators(data["wifi"]),
+            "bluetooth": {key: bluetooth.get(key, False) for key in ("available", "powered")},
+            "battery": {"available": battery.get("available", False),
+                        "charging": battery.get("charging", False), "capacity": battery.get("capacity", 0)},
+        }, self.controller.language), ensure_ascii=False)
 
     @Slot(str, result=bool)
     def PrepareNativeApp(self, app_id):

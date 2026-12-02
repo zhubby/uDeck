@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖应用控制器、库扫描、共享圆点、Qt Quick 和会话 D-Bus。
-[OUTPUT]: 提供控制器工厂、单实例入口、交接显示、指针与退出请求。
+[OUTPUT]: 提供交接显示、指针、共用系统状态诊断与退出请求。
 [POS]: 应用共用运行层；输入释放和游戏暂停先于前台显示。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -198,12 +198,21 @@ class AppControl(QObject):
 
     @Slot(result=str)
     def Diagnose(self):
+        window = self.controller.window
+        status = window.property("systemStatus") if window else None
+        status_bar = window.findChild(QObject, "statusBar") if window else None
+        rendered_status = status_bar.property("snapshot") if status_bar else None
+        if hasattr(rendered_status, "toVariant"):
+            rendered_status = rendered_status.toVariant()
         return json.dumps({"app": self.controller.app, "version": __version__,
                            "build": build_snapshot(),
                            "uptime": round(time.monotonic() - self.started, 2),
                            "qmlErrors": self.errors,
                            "performance": self.trace.snapshot(),
                            "returnToHome": self.controller.return_trace.snapshot(),
+                           "windowActive": bool(window and window.isActive()),
+                           "systemStatus": status.snapshot if status else {},
+                           "renderedSystemStatus": rendered_status or {},
                            "state": (self.controller.diagnostic_state() if self.controller.app == "agent"
                                      else json.loads(self.controller.snapshotJson))}, ensure_ascii=False)
 
@@ -331,6 +340,12 @@ def main(argv=None, *, options=None, trace=None):
     window.setWidth(max(800, options.width))
     window.setHeight(max(500, options.height))
     controller.window = window
+    system_status = None
+    if not options.isolated and bus.isConnected():
+        from ..system_status import SystemStatus
+
+        system_status = SystemStatus(bus, window)
+        window.setProperty("systemStatus", system_status)
     sounds = InterfaceSounds(controller.config_path, window, silent=os.environ.get("QT_QPA_PLATFORM") == "offscreen")
     controller.soundRequested.connect(sounds.request)
     def present():

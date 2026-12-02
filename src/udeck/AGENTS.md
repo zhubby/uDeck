@@ -45,7 +45,7 @@ key_test_layout.py: uConsole 两层固件的键帽映射。
 launch.py: 按应用和文件去重的启动请求与窗口状态跟踪。
 launch_controller.py: 内置应用筛选、文件启动、单实例转发与失败反馈。
 locales/: 中英文稳定消息目录。
-main.py: 桌面启动、系统服务、显示前输入释放与输入路由组装。
+main.py: 桌面启动、系统状态查询、显示前输入释放与输入路由组装。
 menu_icons.py: 映射系统设置的行与动作，分配独立的 Wi-Fi 和热点图标。
 messages.py: Python 与 QML 共用的稳定消息标识。
 mock.py: 桌面预览的隔离系统状态。
@@ -70,6 +70,7 @@ shortcuts.py: 系统动作表、默认绑定、键帽提示与 labwc 快捷键�
 smb_files/: Samba 共享服务与访问边界。
 sounds.py: 前台音效、单事件合并与独立线程调度；复用持续音频流。
 system_info.py: 硬件和操作系统信息读取。
+system_status.py: 内置应用在前台异步读取桌面系统状态。
 terminal/: 原生终端、默认项与私有插件入口。
 terminal_routing.py: 依据前台窗口身份转发套件输入。
 text_input.py: 文本输入与物理按钮的归属判定。

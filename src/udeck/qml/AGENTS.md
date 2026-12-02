@@ -5,7 +5,7 @@
 
 SelectionViewport.qml: 安全区滚动、选择变更即时停止旧目标与隐藏停止。
 
-Main.qml: 页面装配、稳定设置行身份和模态界面。顶栏随控制器更新输入法。
+Main.qml: 页面装配、稳定设置行身份和模态界面。顶栏向共用状态栏传入桌面状态。
 ShellDialog.qml: 弹窗过渡、蓝牙名称换行与快捷键单行滚动。
 FocusFrame.qml: 单一焦点边框，连续导航立即改向。
 MotionTimings.qml: 减少动画开关与统一短过渡时长。
@@ -34,5 +34,7 @@ SettingsRow.qml: 设置菜单行。
 ShortcutRecorder.qml: 快捷键录制窗口。
 ThemePalette.qml: 共享主题令牌和 Qt 控件色板。
 WirelessStatusIcon.qml: 无线状态绘制。
+DesktopHeader.qml: 桌面和内置应用共用品牌、设备名和状态栏布局。
+SystemStatusBar.qml: 绘制输入法、无线、电池和时间，报告固定状态宽度。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

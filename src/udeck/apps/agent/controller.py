@@ -1,5 +1,5 @@
-"""[INPUT]: 依赖共享窗口、ACP 会话、连接配置和用户级安装事务。
-[OUTPUT]: 路由会话操作、权限请求、模型连接设置和 Agent 管理。
+"""[INPUT]: 依赖共享窗口、ACP 会话、聊天代理和用户级安装事务。
+[OUTPUT]: 提供会话列表、聊天展示、输入提交、手柄焦点与 Agent 管理。
 [POS]: Agent 的 QML 与桌面入口。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -12,15 +12,17 @@ from PySide6.QtCore import Property, QBuffer, QIODevice, QObject, QUrl, Signal, 
 
 from udeck.apps.common.controller import AppController
 from udeck.i18n import Msg, tr
-from udeck.text_input import composing_action_blocked
 
 from .catalog import AGENTS, version
 from .connection import load_profile, save_profile
-from .content import AUDIO_FORMATS, MAX_TEXT, media_data
+from .content import AUDIO_FORMATS, media_data
 from .conversation import Conversation
 from .install import Installer, command, installed, state, supported_platform
+from .navigation import dispatch
 from .session_actions import SessionActions
 from .sessions import SessionStore
+from .submission import PromptSubmission
+from .timeline import ChatTimeline
 
 _CONNECTION = {
     "idle": Msg.AGENT_IDLE, "starting": Msg.AGENT_CONNECTING,
@@ -41,12 +43,16 @@ _ERRORS = {
 
 
 class AgentController(AppController, SessionActions):
+    sessionRowsChanged = Signal()
     editPrompt = Signal()
     submitPrompt = Signal()
+    promptSubmitted = Signal(str)
     leavePrompt = Signal()
     acceptTranscript = Signal()
     insertPrompt = Signal(str)
     scrollTranscript = Signal(int)
+    pageTranscript = Signal(int)
+    backTranscript = Signal()
     replyAudioChanged = Signal()
 
     def __init__(self, directory=None, language_path=None):
@@ -57,6 +63,8 @@ class AgentController(AppController, SessionActions):
         self.installer.completed.connect(self._install_done)
         self.installer.progress.connect(self._progress)
         self.chat = Conversation(SessionStore(self.root), self)
+        self.timeline = ChatTimeline(self.chat, self)
+        self.submission = PromptSubmission(self)
         self.chat.changed.connect(self._chat_changed)
         self.chat.model.modelAboutToBeReset.connect(self._stop_reply_audio)
         self._audio_player = None
@@ -74,6 +82,10 @@ class AgentController(AppController, SessionActions):
         self.permission_id = None
         self.pending_workspace = None
         self.attachments = []
+        self.session_list_focused = False
+        self.session_selection = ""
+        self._session_rows = []
+        self._session_revision = -1
         self._load_versions()
         recent = self.chat.store.list()
         if recent:
@@ -90,9 +102,27 @@ class AgentController(AppController, SessionActions):
     def tabs(self):
         return []
 
+    @Property("QVariantList", notify=sessionRowsChanged)
+    def sessionRows(self):
+        return self._session_rows
+
+    def _refresh_sessions(self):
+        revision = self.chat.store.db.total_changes
+        if revision == self._session_revision:
+            return
+        self._session_revision = revision
+        rows = [{**{key: value for key, value in entry.items() if key != "updated"},
+                 "agentName": AGENTS[entry["agent"]].name}
+                for entry in self.chat.store.list() if entry["agent"] in AGENTS]
+        if rows != self._session_rows:
+            self._session_rows = rows
+            self.sessionRowsChanged.emit()
+        if self.session_selection and not any(row["id"] == self.session_selection for row in rows):
+            self.session_selection = self.chat.key or (rows[0]["id"] if rows else "")
+
     @Property(QObject, constant=True)
     def messages(self):
-        return self.chat.model
+        return self.timeline
 
     @Property(str, notify=replyAudioChanged)
     def replyAudioClip(self):
@@ -180,8 +210,12 @@ class AgentController(AppController, SessionActions):
             "connectionState": self.chat.state,
             "turn": self.chat.state in {"sending", "stopping"},
             "canSend": self.chat.state == "ready" and not self.chat.control_busy,
+            "canCompose": bool(self.chat.key) and self.chat.state in {"ready", "idle"}
+                and not self.chat.control_busy and not self.job,
             "busy": self.chat.busy or bool(self.job),
             "session": self.chat.key,
+            "sessionListFocused": self.session_list_focused,
+            "sessionSelection": self.session_selection,
             "attachments": [name for name, _block in self.attachments],
             "hasInstalledAgent": any(self.installed.values()),
             "job": self.job,
@@ -190,6 +224,8 @@ class AgentController(AppController, SessionActions):
         }
 
     def publish(self):
+        if hasattr(self, "chat"):
+            self._refresh_sessions()
         super().publish()
         if hasattr(self, "chat"):
             self.chat.model.retranslate(self.language)
@@ -199,6 +235,7 @@ class AgentController(AppController, SessionActions):
 
     def _show_provider_settings(self, key=None):
         self.clear_menus()
+        self.session_list_focused = False
         self._stop_reply_audio()
         if key is not None:
             self.provider_index = list(AGENTS).index(key)
@@ -208,67 +245,17 @@ class AgentController(AppController, SessionActions):
 
     @Slot(str)
     def dispatch(self, action):
-        if action in {"previous-tab", "next-tab"} or composing_action_blocked(self, action):
-            return
-        if self.permission_id is not None:
-            if action == "back":
-                self._answer(None)
-            elif self.window and self.window.isActive():
-                super().dispatch(action)
-            return
-        if self.menus:
-            super().dispatch(action)
-            return
-        if self.page == "agent-settings":
-            if action in {"back", "left"}:
-                self.page = "agent"
-                self.feedback("back")
-                self.publish()
-            elif action in {"up", "down"}:
-                delta = 1 if action == "down" else -1
-                index = min(len(AGENTS) - 1, max(0, self.provider_index + delta))
-                self.selectProvider(list(AGENTS)[index])
-            elif action in {"accept", "context", "quick-settings"}:
-                self.context()
-            return
-        focus = self.window.activeFocusItem() if self.window else None
-        if focus and focus.property("inputController") is self:
-            if action == "accept":
-                self.submitPrompt.emit()
-            elif action == "back":
-                self.leavePrompt.emit()
-            return
-        if action == "accept":
-            self.acceptTranscript.emit()
-        elif action in {"up", "down"}:
-            self.scrollTranscript.emit(1 if action == "down" else -1)
-        elif action == "right":
-            if self.chat.state == "ready":
-                self.editPrompt.emit()
-        elif action == "left":
-            self.scrollTranscript.emit(0)
-        elif action == "context":
-            self._history()
-        elif action == "quick-settings":
-            if self.chat.state == "sending":
-                self.stopTurn()
-            elif self.chat.state != "stopping":
-                self.context()
-        else:
-            super().dispatch(action)
+        dispatch(self, action)
 
     @Slot()
     def primarySessionAction(self):
         if self.page != "agent" or self.menus or self.job:
             return
-        if self.chat.state == "ready":
+        self.session_list_focused = False
+        if self.extra_state()["canCompose"]:
             self.editPrompt.emit()
-        elif self.chat.state == "sending":
-            self.stopTurn()
         elif self.chat.state == "auth":
             self.chat.retry_auth()
-        elif self.chat.key and self.chat.state == "idle":
-            self._resume()
         elif not self.chat.busy:
             self.newSession()
 
@@ -277,7 +264,7 @@ class AgentController(AppController, SessionActions):
         if self.page == "agent-settings":
             self.providerActions(list(AGENTS)[self.provider_index])
             return
-        options = [(tr(Msg.AGENT_NEW), self.newSession), (tr(Msg.AGENT_HISTORY), self._history),
+        options = [(tr(Msg.AGENT_NEW), self.newSession), (tr(Msg.AGENT_HISTORY), self.showHistory),
                    (tr(Msg.SETTINGS), self.settings)]
         if self.chat.state in {"sending", "stopping"}:
             options.insert(0, (tr(Msg.AGENT_STOP), self.stopTurn))
@@ -314,6 +301,7 @@ class AgentController(AppController, SessionActions):
     def newSession(self):
         if self.chat.busy or self.job or self.permission_id is not None:
             return
+        self.session_list_focused = False
         self.clear_menus()
         if not any(self.installed.values()):
             self._show_provider_settings()
@@ -356,20 +344,7 @@ class AgentController(AppController, SessionActions):
 
     @Slot(str, result=bool)
     def sendPrompt(self, text):
-        if self.menus or self.job:
-            return False
-        self.error = ""
-        if not self.attachments:
-            return self.chat.send(text)
-        if len(text) > MAX_TEXT:
-            return False
-        prompt = ([{"type": "text", "text": text}] if text.strip() else [])
-        prompt.extend(block for _name, block in self.attachments)
-        if self.chat.send_blocks(prompt):
-            self.attachments.clear()
-            self.publish()
-            return True
-        return False
+        return self.submission.send(text)
 
     @Slot()
     def stopTurn(self):
@@ -414,7 +389,39 @@ class AgentController(AppController, SessionActions):
 
     @Slot()
     def showHistory(self):
-        self._history()
+        if self.chat.busy or self.job or self.permission_id is not None:
+            return
+        self.clear_menus()
+        self.session_list_focused = True
+        self.session_selection = self.chat.key or (self._session_rows[0]["id"] if self._session_rows else "")
+        self.leavePrompt.emit()
+        self.publish()
+
+    @Slot(str)
+    def selectSession(self, key):
+        if self.chat.busy or self.job or self.permission_id is not None or self.menus:
+            return
+        entry = next((row for row in self._session_rows if row["id"] == key), None)
+        if entry is None:
+            return
+        self.session_list_focused = False
+        self.session_selection = key
+        self._view(entry)
+
+    @Slot(str)
+    def sessionActions(self, key):
+        if self.chat.busy or self.job or self.permission_id is not None or self.menus:
+            return
+        entry = next((row for row in self._session_rows if row["id"] == key), None)
+        if entry:
+            self.session_selection = key
+            self._history_actions(entry)
+
+    @Slot()
+    def focusConversation(self):
+        if self.session_list_focused:
+            self.session_list_focused = False
+            self.publish()
 
     @Slot()
     def resumeSession(self):
@@ -424,15 +431,7 @@ class AgentController(AppController, SessionActions):
             self._resume()
 
     def _history(self):
-        if self.chat.busy or self.job or self.permission_id is not None:
-            return
-        self.clear_menus()
-        entries = self.chat.store.list()
-        self.menu(tr(Msg.AGENT_HISTORY), [
-            (entry["title"], lambda entry=entry: self._history_actions(entry),
-             f'{AGENTS[entry["agent"]].name} · {entry["directory"]}')
-            for entry in entries if entry["agent"] in AGENTS
-        ], body=tr(Msg.AGENT_EMPTY_HISTORY) if not entries else "")
+        self.showHistory()
 
     def _history_actions(self, entry):
         self.menu(entry["title"], [
@@ -447,7 +446,11 @@ class AgentController(AppController, SessionActions):
 
     def _view(self, entry):
         self.clear_menus()
+        self.session_list_focused = False
+        self.session_selection = entry["id"]
         if self.chat.key != entry["id"]:
+            self._stop_reply_audio()
+            self.attachments.clear()
             self.chat.select(entry)
         self.page = "agent"
         self.publish()
@@ -653,6 +656,7 @@ class AgentController(AppController, SessionActions):
     def close(self):
         if self._closed:
             return
+        self.submission.close()
         self._stop_reply_audio()
         self.installer.close()
         try:

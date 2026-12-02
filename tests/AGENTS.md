@@ -128,7 +128,11 @@ test_games_management.py: pytest 回归入口，验证 games_management 边界�
 test_games_qml.py: pytest 回归入口，验证 games_qml 边界。
 test_games_regressions.py: 目录、引擎退出与受控窗口确认回归。
 test_home.py: 首页固定入口、Console 名称与焦点恢复回归。
-test_agent.py: ACP 会话事件、结束原因、认证、历史、安装回退和 Qt 回复渲染回归。
+test_agent.py: ACP 会话事件、认证、历史、安装回退、系统状态栏和 Qt 回复渲染回归。
+test_agent_sessions.py: 会话切换、忙碌保护、离线输入、手柄新建与翻屏回归。
+test_agent_submission.py: 自动重连单次发送、失败附件保留与关闭取消回归。
+test_agent_timeline.py: Thinking 等待占位、聊天降噪与原始记录保留回归。
+test_agent_chat_qml.py: 双尺寸聊天气泡布局和 Thinking 占位消失回归。
 test_agent_client_calls.py: ACP 文本文件权限、终端输出边界、表单与取消回归。
 test_agent_session_rpc.py: ACP 会话方法、认证、分页和子会话权限回归。
 test_home_qml.py: pytest 回归入口，验证 home_qml 边界。
@@ -181,6 +185,7 @@ test_smb_dbus.py: pytest 回归入口，验证 smb_dbus 边界。
 test_smb_files.py: pytest 回归入口，验证 smb_files 边界。
 test_sound_interactions.py: pytest 回归入口，验证 sound_interactions 边界。
 test_system_info.py: pytest 回归入口，验证 system_info 边界。
+test_system_status.py: 前台状态查询、后台暂停和应用诊断状态内容回归。
 test_terminal_activation.py: pytest 回归入口，验证 terminal_activation 边界。
 test_terminal_appearance.py: pytest 回归入口，验证 terminal_appearance 边界。
 test_terminal_controller.py: pytest 回归入口，验证 terminal_controller 边界。

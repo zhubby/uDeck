@@ -27,7 +27,7 @@ Emulator 使用独立 ROM 根目录和 Libretro 列表，见[模拟器指南](em
 ## Agent
 
 首页第一张卡片打开 Agent。
-从右上角「设置 → 管理 Agent」进入管理页。
+按 Y 或点击底部「操作」，再选「设置 → 管理 Agent」进入管理页。
 管理页安装、登录、检查更新和回退 Codex、Claude Code、OpenCode、Pi Agent。
 选择本地工作目录后开始会话。
 按 Enter 或点击输入框内的发送按钮。X 打开历史会话。

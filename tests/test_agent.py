@@ -1,5 +1,5 @@
 """[INPUT]: 依赖本地模拟 Agent、Qt 事件循环及临时状态目录。
-[OUTPUT]: 验证 ACP 往返、权限、安装事务、会话按键和回复渲染。
+[OUTPUT]: 验证 ACP 往返、权限、安装事务、系统状态栏、会话按键和回复渲染。
 [POS]: Agent 协议与安装边界测试。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -483,17 +483,27 @@ def test_agent_window_shows_providers_and_live_transcript(qt_application, tmp_pa
         controller.start()
         window.setWidth(960)
         window.setHeight(600)
-        for name in ("appHeader", "appFooter"):
+        assert QTest.qWaitForWindowExposed(window)
+        for name in ("appHeader", "statusBar", "appFooter"):
             assert window.findChild(QQuickItem, name).isVisible()
         app_tabs = window.findChild(QQuickItem, "appTabs")
         assert not app_tabs.isVisible()
         content = window.findChild(QQuickItem, "appPageContent")
-        wait_until(lambda: content.height() == 600 - 66 - 62)
+        wait_until(lambda: content.height() == 600 - 80 - 62)
         controller.dispatch("next-tab")
         assert controller.page == "agent"
-        settings = window.findChild(QQuickItem, "appSettings")
-        position = settings.mapToItem(window.contentItem(), QPointF(settings.width() / 2, settings.height() / 2))
+        assert window.findChild(QQuickItem, "appSettings") is None
+        wait_until(lambda: any(visible_items(window.contentItem(), "appFooterSettings")))
+        actions = next(visible_items(window.contentItem(), "appFooterSettings"))
+        wait_until(lambda: actions.width() > 0 and actions.mapToItem(
+            window.contentItem(), QPointF(0, actions.height())).y() <= window.height())
+        QTest.qWait(50)
+        position = actions.mapToItem(window.contentItem(), QPointF(actions.width() / 2, actions.height() / 2))
         QTest.mouseClick(window, Qt.MouseButton.LeftButton, pos=position.toPoint())
+        assert controller.menus[-1]["title"] == tr(Msg.ACTIONS)
+        settings_index = next(index for index, option in enumerate(controller.menus[-1]["options"])
+                              if option["title"] == tr(Msg.SETTINGS))
+        controller.choose(settings_index)
         assert controller.menus[-1]["title"] == tr(Msg.SETTINGS)
         assert controller.menus[-1]["options"][0]["title"] == tr(Msg.AGENT_MANAGE)
         controller.choose(0)
@@ -509,6 +519,8 @@ def test_agent_window_shows_providers_and_live_transcript(qt_application, tmp_pa
             return False
 
         wait_until(provider_visible)
+        assert window.findChild(QQuickItem, "statusBar").isVisible()
+        assert content.height() == 600 - 80 - 62
         details = window.findChild(QQuickItem, "agentManageDetails")
         assert details and details.width() > 350
         assert details.mapToItem(window.contentItem(), QPointF(details.width(), 0)).x() <= window.width()
@@ -531,7 +543,7 @@ def test_agent_window_shows_providers_and_live_transcript(qt_application, tmp_pa
         controller.chat.respond("once")
         wait_until(lambda: controller.chat.state == "ready")
         transcript = window.findChild(QQuickItem, "agentTranscript")
-        wait_until(lambda: transcript.property("count") == 4)
+        wait_until(lambda: transcript.property("count") == 3)
         assert transcript.height() >= 260
         controller.chat.model.reset([
             {"kind": "user", "text": "Check the project", "status": ""},
@@ -581,12 +593,17 @@ def test_agent_window_shows_providers_and_live_transcript(qt_application, tmp_pa
         assert prompt.property("text") == "Draft survives settings"
         prompt.setProperty("text", "")
         controller.dispatch("context")
-        assert controller.menus[-1]["title"] == tr(Msg.AGENT_HISTORY)
+        assert not controller.menus
+        assert controller.session_list_focused
         controller.dispatch("back")
         controller.dispatch("right")
         wait_until(prompt.hasActiveFocus)
         QCoreApplication.sendEvent(prompt, QInputMethodEvent("ni", []))
         assert prompt.property("inputMethodComposing")
+        controller.dispatch("context")
+        controller.dispatch("quick-settings")
+        assert not controller.menus and not controller.session_list_focused
+        assert prompt.hasActiveFocus()
         controller.dispatch("accept")
         assert controller.chat.state == "ready"
         commit = QInputMethodEvent()
@@ -691,16 +708,9 @@ def test_agent_window_renders_reply_types_and_streams_text(qt_application, tmp_p
                         {"type": "terminal", "terminalId": "term-42"}, {"type": "session", "sessionId": "child-4"}]},
         ])
         wait_until(lambda: transcript.property("atYEnd"))
-        assert not list(visible_items(next(visible_items(transcript, "agentReplyRow-thought")), "agentReplyText"))
-        controller.dispatch("up")
-        wait_until(lambda: transcript.property("readIndex") == 1)
-        controller.dispatch("accept")
-        wait_until(lambda: transcript.property("readItem").property("expanded"))
-        assert next(visible_items(transcript.property("readItem"), "agentReplyText")).property("sourceText") == (
-            "Inspect the source tree."
-        )
+        assert not list(visible_items(transcript, "agentReplyRow-thought"))
         controller.dispatch("down")
-        wait_until(lambda: transcript.property("readIndex") == 2)
+        wait_until(lambda: transcript.property("readIndex") == 1)
         controller.dispatch("accept")
         wait_until(lambda: transcript.property("readItem").property("expanded"))
         tool = transcript.property("readItem")

@@ -1,6 +1,6 @@
 /*
-[INPUT]: 依赖桌面控制器的页面快照、输入法状态和 ShellDialog 的指针入口。
-[OUTPUT]: 发布页面模型与切页反馈，显示当前输入法。
+[INPUT]: 依赖桌面控制器的页面快照、DesktopHeader 和 ShellDialog 的指针入口。
+[OUTPUT]: 发布页面模型与切页反馈，将系统状态传入共用状态栏。
 [POS]: ConsoleScreen 展示运行模型，其余页面沿用各自布局。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -189,121 +189,18 @@ Window {
             }
         }
 
-        Row {
-            id: brandRow
-            x: 28; y: 22; spacing: 13
-            BrandLogo {
-                colors: window.colors
-                width: 34; height: 34
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            Text { textFormat: Text.PlainText; text: "uDeck"; font.family: window.fontFamily; font.pixelSize: 31; font.weight: Font.DemiBold; color: window.ink }
-            Rectangle { width: 1; height: 24; color: window.colors.headerDivider; anchors.verticalCenter: parent.verticalCenter }
-            Text { textFormat: Text.PlainText; text: viewState.mock ? window.tr(msg.SAFE_PREVIEW) : "uConsole"; font.family: window.fontFamily; font.pixelSize: 24; color: window.muted; anchors.verticalCenter: parent.verticalCenter }
-        }
-
-        Row {
-            id: statusBar
-            objectName: "statusBar"
-            anchors.right: parent.right; anchors.rightMargin: 28
-            y: 24; height: 36; spacing: 24
-            readonly property real availableExtraWidth: window.width - brandRow.x - brandRow.width
-                - anchors.rightMargin - 28 - wirelessStatus.width - batteryStatus.width
-                - statusClock.width - spacing * 2
-            Text {
-                visible: viewState.busy && width > 0
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, 280, Math.max(0, statusBar.availableExtraWidth - statusBar.spacing
-                    - (inputMethodStatus.visible ? inputMethodStatus.width + statusBar.spacing : 0)))
-                textFormat: Text.PlainText; elide: Text.ElideRight
-                text: viewState.busyLabel
-                font.family: window.fontFamily; font.pixelSize: 24; color: window.accent
-            }
-            Row {
-                id: inputMethodStatus
-                objectName: "inputMethodStatus"
-                anchors.verticalCenter: parent.verticalCenter
-                readonly property string methodStatus: controller.inputMethodStatus
-                readonly property real iconSpace: inputMethodIcon.width + spacing
-                spacing: 8
-                width: Math.min(200, iconSpace + inputMethodLabel.implicitWidth,
-                                Math.max(0, statusBar.availableExtraWidth - statusBar.spacing))
-                visible: methodStatus !== "" && width >= iconSpace + Math.min(24, inputMethodLabel.implicitWidth)
-                Accessible.role: Accessible.StaticText
-                Accessible.name: window.tr(msg.INPUT_METHOD) + " · " + methodStatus
-
-                Image {
-                    id: inputMethodIcon
-                    width: 24; height: 24
-                    anchors.verticalCenter: parent.verticalCenter
-                    source: inputMethodStatus.visible ? "image://desktop/" + encodeURIComponent(
-                        "udeck-setting:keyboard-fill/" + window.muted.toString()) : ""
-                    Accessible.ignored: true
-                }
-                Text {
-                    id: inputMethodLabel
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(0, parent.width - parent.iconSpace)
-                    text: inputMethodStatus.methodStatus
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    font.family: window.fontFamily; font.pixelSize: 20; font.weight: Font.Medium
-                    color: window.ink
-                    Accessible.ignored: true
-                }
-            }
-            Row {
-                id: wirelessStatus
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 16
-                Row {
-                    spacing: 12
-                    Repeater {
-                        model: viewState.wifiIndicators
-                        delegate: WirelessStatusIcon {
-                            required property var modelData
-                            width: 32; height: 32
-                            colors: window.colors; fontFamily: window.fontFamily
-                            hoverSurface: navigationPointer
-                            kind: modelData.kind || "wifi"
-                            deviceId: modelData.id
-                            status: modelData.status
-                            signalLevel: modelData.level
-                            strengthKnown: modelData.strength !== null
-                            description: modelData.label
-                        }
-                    }
-                    WirelessStatusIcon {
-                        visible: viewState.wifiIndicators.length === 0
-                        width: 32; height: 32
-                        colors: window.colors; fontFamily: window.fontFamily
-                        hoverSurface: navigationPointer
-                        status: "unavailable"
-                        description: viewState.wifiSummary
-                    }
-                }
-                WirelessStatusIcon {
-                    visible: viewState.bluetooth.available && viewState.bluetooth.powered
-                    width: 32; height: 32
-                    colors: window.colors; fontFamily: window.fontFamily
-                    hoverSurface: navigationPointer
-                    kind: "bluetooth"
-                    description: window.tr(msg.BLUETOOTH) + " · " + window.tr(msg.ENABLED)
-                }
-            }
-            Row {
-                id: batteryStatus
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
-                Rectangle {
-                    width: 31; height: 19; radius: 4; color: "transparent"; border.color: window.muted; border.width: 2
-                    anchors.verticalCenter: parent.verticalCenter
-                    Rectangle { x: 4; y: 4; height: 11; width: Math.max(1, 23 * viewState.battery.capacity / 100); radius: 1; color: viewState.battery.charging ? window.accent : window.muted }
-                    Rectangle { x: 32; y: 6; width: 3; height: 7; radius: 1; color: window.muted }
-                }
-                Text { textFormat: Text.PlainText; text: viewState.battery.available ? viewState.battery.capacity + "%" : "—"; font.family: window.fontFamily; font.pixelSize: 24; color: window.muted }
-            }
-            Text { id: statusClock; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: window.clockText; font.family: window.fontFamily; font.pixelSize: 24; font.weight: Font.Medium; color: window.ink }
+        DesktopHeader {
+            width: parent.width
+            title: window.title
+            subtitle: viewState.mock ? window.tr(msg.SAFE_PREVIEW) : "uConsole"
+            theme: viewState.theme
+            fontFamily: window.fontFamily
+            snapshot: viewState
+            clockText: window.clockText
+            inputMethodText: controller.inputMethodStatus
+            inputMethodLabel: window.tr(msg.INPUT_METHOD)
+            bluetoothLabel: window.tr(msg.BLUETOOTH) + " · " + window.tr(msg.ENABLED)
+            hoverSurface: navigationPointer
         }
 
         Row {

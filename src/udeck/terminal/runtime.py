@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖终端控制器、共享圆点、Qt Quick 与会话 D-Bus。
-[OUTPUT]: 提供多窗口和指针生命周期、最近窗口激活与受限桌面返回。
+[OUTPUT]: 提供多窗口系统状态与指针生命周期、窗口激活与桌面返回。
 [POS]: Terminal 独立进程入口；逐窗口保留会话关闭确认。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 
@@ -101,7 +101,16 @@ class Coordinator(QObject):
         controller.soundRequested.connect(sounds.request)
         cursor = PointerCursor(window, gamepad=self.inputs.gamepad if self.inputs else None)
         window.setProperty("pointerCursor", cursor)
-        entry = {"window": window, "controller": controller, "context": context, "sounds": sounds, "cursor": cursor}
+        system_status = None
+        if not self.options.mock:
+            from ..system_status import SystemStatus
+
+            bus = QDBusConnection.sessionBus()
+            if bus.isConnected():
+                system_status = SystemStatus(bus, window)
+                window.setProperty("systemStatus", system_status)
+        entry = {"window": window, "controller": controller, "context": context, "sounds": sounds,
+                 "cursor": cursor, "systemStatus": system_status}
         self.windows.append(entry)
         self.recent = entry
         controller.closed.connect(lambda: QTimer.singleShot(0, lambda: self.retire(entry)))

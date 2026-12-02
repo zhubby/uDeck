@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
-[INPUT]: 依赖终端控制器、原生会话组件与共享圆点指针。
-[OUTPUT]: 显示终端标签、会话、菜单和非交互指针层。
+[INPUT]: 依赖终端控制器、原生会话组件与共享桌面顶栏。
+[OUTPUT]: 显示系统状态、终端标签、会话和菜单。
 [POS]: 单个 Terminal 窗口；由 Coordinator 创建和关闭。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -32,6 +32,7 @@ Window {
     Shared.InterfaceFonts { id: interfaceFonts; language: window.state.language }
     property bool allowClose: false
     property QtObject pointerCursor: null
+    property QtObject systemStatus: null
     property color ink: window.colors.text
     property color muted: window.colors.muted
     property color accent: window.colors.accent
@@ -74,6 +75,15 @@ Window {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
+        Shared.DesktopHeader {
+            Layout.fillWidth: true
+            title: window.tr(msg.TERMINAL)
+            theme: window.state.theme
+            fontFamily: window.fontFamily
+            snapshot: window.systemStatus ? window.systemStatus.snapshot : ({})
+            inputMethodLabel: window.tr(msg.INPUT_METHOD)
+            bluetoothLabel: window.tr(msg.BLUETOOTH) + " · " + window.tr(msg.ENABLED)
+        }
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 48
@@ -83,7 +93,6 @@ Window {
                 anchors.leftMargin: 18
                 anchors.rightMargin: 12
                 spacing: 12
-                Shared.BrandLogo { colors: window.colors; Layout.preferredWidth: 28; Layout.preferredHeight: 28 }
                 ListView {
                     id: tabbar
                     Layout.fillWidth: true

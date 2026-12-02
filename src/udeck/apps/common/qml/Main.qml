@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
-[INPUT]: 依赖应用控制器、增量库模型、共享短过渡与圆点组件。
-[OUTPUT]: 提供交接窗口、曲库卡片、单行曲目、按键提示和含私密输入的共享菜单。
+[INPUT]: 依赖应用控制器、增量库模型、系统状态和共享短过渡。
+[OUTPUT]: 提供交接窗口、共用顶栏、曲库卡片、按键入口和私密输入菜单。
 [POS]: 独立应用的窗口外壳，媒体和会话视图由各应用加载。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -57,10 +57,10 @@ Window {
     }
     property bool allowClose: false
     property QtObject pointerCursor: null
+    property QtObject systemStatus: null
     property bool videoFull: state.app === "video" && state.page === "player"
     readonly property bool musicPlayer: state.app === "music" && state.page === "player"
     readonly property bool isAgent: state.app === "agent"
-    readonly property bool agentSettings: isAgent && state.page === "agent-settings"
     property color ink: window.colors.text
     property color muted: window.colors.muted
     property color accent: window.colors.accent
@@ -147,34 +147,15 @@ Window {
     Shortcut { sequence: "Ctrl+Alt+M"; autoRepeat: false; enabled: window.state.app === "emulator"; onActivated: controller.command("pause-game") }
     ColumnLayout {
         anchors.fill: parent; spacing: 0
-        Rectangle {
-            objectName: "appHeader"
+        Shared.DesktopHeader {
             visible: !window.videoFull
-            Layout.fillWidth: true; Layout.preferredHeight: 66
-            color: window.colors.header
-            RowLayout {
-                anchors.fill: parent; anchors.leftMargin: 28; anchors.rightMargin: 28; spacing: 18
-                Shared.BrandLogo { colors: window.colors; Layout.preferredWidth: 34; Layout.preferredHeight: 34 }
-                Text { font.family: window.fontFamily; text: window.agentSettings ? window.tr(msg.SETTINGS) : window.appName; color: window.ink; font.pixelSize: 28 }
-                Item { Layout.fillWidth: true }
-                Text { visible: window.state.app !== "agent" && !window.musicPlayer; font.family: window.fontFamily; text: window.state.scanning ? window.tr(msg.SCANNING) : window.state.app === "browser" ? window.tr(({navigation:msg.LINK_NAVIGATION,reading:msg.READING,pointer:msg.VIRTUAL_POINTER,text:msg.TEXT_INPUT})[window.state.webMode]||msg.LINK_NAVIGATION) : window.state.app === "emulator" ? window.state.countLabel : window.state.count+" "+window.tr(msg.ITEMS); color: window.muted; font.pixelSize: 18 }
-                SuiteButton {
-                    objectName: "appSettings"
-                    fontFamily: window.fontFamily
-                    colors: window.colors
-                    promptKeys: window.isAgent ? [] : ["gamecube_button_y"]
-                    text: window.tr(window.agentSettings ? msg.BACK : msg.SETTINGS)
-                    implicitHeight: 42
-                    onActivated: {
-                        if (window.agentSettings)
-                            controller.dispatch("back")
-                        else if (window.isAgent)
-                            controller.command("settings")
-                        else
-                            controller.dispatch("quick-settings")
-                    }
-                }
-            }
+            Layout.fillWidth: true
+            title: window.appName
+            theme: window.state.theme
+            fontFamily: window.fontFamily
+            snapshot: window.systemStatus ? window.systemStatus.snapshot : ({})
+            inputMethodLabel: window.tr(msg.INPUT_METHOD)
+            bluetoothLabel: window.tr(msg.BLUETOOTH) + " · " + window.tr(msg.ENABLED)
         }
         Rectangle {
             visible: !window.isAgent && !window.videoFull && !window.musicPlayer
@@ -417,15 +398,17 @@ Window {
                     model: window.isAgent ? (surface.item ? surface.item.footerHints : []) : [
                         [["gamecube_button_color_a"], window.musicPlayer ? msg.CONFIRM : msg.OPEN],
                         [["gamecube_button_color_b"], msg.BACK, window.musicPlayer ? "back" : ""],
-                        [["gamecube_button_x"], msg.ACTIONS], [["gamecube_button_y"], msg.SETTINGS]
+                        [["gamecube_button_x"], msg.ACTIONS], [["gamecube_button_y"], msg.SETTINGS, "quick-settings"]
                     ]
                     delegate: Shared.InputPrompt {
                         id: footerPrompt
                         required property var modelData
                         readonly property bool musicBack: window.musicPlayer && modelData[2] === "back"
-                        objectName: musicBack ? "musicPlayerBack" : ""
-                        Accessible.role: musicBack ? Accessible.Button : Accessible.StaticText
-                        Accessible.onPressAction: if (musicBack) controller.dispatch("back")
+                        readonly property bool actionable: !!modelData[2]
+                        property string action: modelData[2] || ""
+                        objectName: musicBack ? "musicPlayerBack" : action === "quick-settings" ? "appFooterSettings" : ""
+                        Accessible.role: actionable ? Accessible.Button : Accessible.StaticText
+                        Accessible.onPressAction: if (actionable) controller.dispatch(action)
                         keys: modelData[0]; label: window.tr(modelData[1])
                         fontFamily: window.fontFamily
                         textColor: musicBack && backHover.hovered ? window.ink : window.muted
@@ -435,12 +418,12 @@ Window {
                         opacity: enabled ? 1 : 0.48
                         HoverHandler {
                             id: backHover
-                            enabled: footerPrompt.musicBack
+                            enabled: footerPrompt.actionable
                             cursorShape: Qt.PointingHandCursor
                         }
                         TapHandler {
-                            enabled: !!footerPrompt.modelData[2]
-                            onTapped: controller.dispatch(footerPrompt.modelData[2])
+                            enabled: footerPrompt.actionable
+                            onTapped: controller.dispatch(footerPrompt.action)
                         }
                     }
                 }
