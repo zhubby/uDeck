@@ -6,7 +6,7 @@
 apps_motion_continuity_probe.py: 连续切页、编码封面 URL、身份与标题重选探针。
 test_apps_motion_continuity.py: 共享应用动效的正常与减少动画回归入口。
 
-navigation_continuity_probe.py: 独立桌面窗口的切页重入、滚动改向、设置刷新和补位轨迹探针。
+navigation_continuity_probe.py: 等待实际滚动帧，验证独立桌面的切页重入、改向、设置刷新和补位轨迹。
 test_navigation_continuity_qml.py: 双主题导航中途状态的离屏回归入口。
 
 test_runtime_console_processes.py: 按应用采样的三种内存口径、失败隔离和 pidfd 终止身份回归。

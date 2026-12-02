@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖真实桌面 QML、隔离后端与可控导航序列。
-[OUTPUT]: 验证同步发布、初始几何、滚动改向与补位连续性。
+[OUTPUT]: 等待实际滚动帧，验证发布、几何、改向与补位连续性。
 [POS]: 独立进程探针；只操作临时配置与测试窗口。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -165,9 +165,12 @@ def run():
             application.processEvents()
             assert controller.navigation.index == 6
             assert strip.property("contentX") < 189, ("选择移动直接跳到末端", initial, strip.property("contentX"), scroll_changes)
-            QTest.qWait(30)
+            # 离屏帧调度不保证 30 毫秒内更新；观察首个中途位置再改向。
+            deadline = time.monotonic() + 1
+            while strip.property("contentX") <= initial + 1 and time.monotonic() < deadline:
+                QTest.qWait(5)
             before = strip.property("contentX")
-            assert before > initial + 1
+            assert initial + 1 < before < 189, ("未观察到滚动中途帧", initial, before, scroll_changes)
             controller.select(0)
             assert abs(strip.property("contentX") - before) < 1, "滚动改向未保留当前位置"
             application.processEvents()
