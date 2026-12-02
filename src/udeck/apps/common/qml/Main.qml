@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 [INPUT]: 依赖应用控制器、增量库模型、系统状态和共享短过渡。
-[OUTPUT]: 提供交接窗口、共用顶栏、曲库卡片、按键入口和私密输入菜单。
+[OUTPUT]: 提供共用顶栏、内容卡片、自适应游戏信息和私密输入菜单。
 [POS]: 独立应用的窗口外壳，媒体和会话视图由各应用加载。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -322,13 +322,16 @@ Window {
                             Artwork {
                                 fontFamily: window.fontFamily; colors: window.colors
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: Math.max(80, Math.min(170, selectedGameBody.height - 180))
+                                Layout.preferredHeight: Math.max(80, Math.min(170, selectedGameBody.height
+                                    - selectedGameTitle.implicitHeight - selectedGameInfo.implicitHeight
+                                    - selectedGameContent.spacing * 2 - 8))
                                 identity: controller.selectedItem.gameId || controller.selectedItem.id || ""
                                 cover: controller.selectedItem.cover || ""
                                 fallbackIcon: window.state.app === "emulator" ? controller.platformIcon(controller.selectedItem.platform || "") : ""
                                 kind: "emulator"
                             }
                             ScrollingTitle {
+                                id: selectedGameTitle
                                 objectName: "selectedGameTitle"
                                 Layout.fillWidth: true
                                 fontFamily: window.fontFamily; pixelSize: 25; textColor: window.ink
@@ -338,6 +341,7 @@ Window {
                                 active: false
                             }
                             ColumnLayout {
+                                id: selectedGameInfo
                                 objectName: "selectedGameInfo"
                                 Layout.fillWidth: true
                                 spacing: 8
