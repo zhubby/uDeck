@@ -1,5 +1,5 @@
 """[INPUT]: 依赖真实 Agent 控制器、SQLite 会话和 Qt Quick 窗口。
-[OUTPUT]: 验证分栏会话切换、忙碌保护、草稿与按键焦点。
+[OUTPUT]: 验证分栏切换、忙碌保护、草稿、焦点与协议菜单目标。
 [POS]: Agent 会话列表的控制器与界面回归。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -88,6 +88,32 @@ def test_gamepad_selects_new_session_and_a_does_not_stop_generation(qt_applicati
         assert stopped == [True]
     finally:
         controller.chat.state = "idle"
+        controller.close()
+
+
+def test_protocol_menu_names_configuration_fields_and_child_sessions(qt_application, tmp_path):
+    controller = AgentController(tmp_path, tmp_path / "settings.json")
+    try:
+        controller.chat._metadata_result("config", {"configOptions": [
+            {"id": "model", "name": "Model", "type": "select", "currentValue": "default",
+             "options": [{"value": "default", "name": "Default"}]},
+            {"id": "effort", "name": "Effort", "type": "select", "currentValue": "default",
+             "options": [{"value": "default", "name": "Default"}]},
+            {"id": "preview", "name": "Preview", "type": "boolean", "currentValue": True},
+        ]})
+        controller._protocol_menu("config", controller.messageKeys["AGENT_PROTOCOL_CONFIG"])
+        assert [row["title"] for row in controller.menus[-1]["options"]] == [
+            "Model · Default", "Effort · Default", "Preview",
+        ]
+        for title, identifier in (("Review code", "one"), ("Check tests", "two")):
+            controller.chat.model.append({"kind": "subagent", "text": title, "blocks": [
+                {"type": "action", "text": "Stop", "action": "child", "arguments": {"sessionId": identifier}},
+            ]})
+        controller._protocol_menu("subagent", controller.messageKeys["AGENT_SUBAGENT"])
+        assert [row["title"] for row in controller.menus[-1]["options"]] == [
+            "Review code · Stop", "Check tests · Stop",
+        ]
+    finally:
         controller.close()
 
 

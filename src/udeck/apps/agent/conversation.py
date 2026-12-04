@@ -1,5 +1,5 @@
 """[INPUT]: 依赖 ACP 双向调用、本地会话库与 Qt 显示模型。
-[OUTPUT]: 提供会话生命周期、交互请求与增量对话模型。
+[OUTPUT]: 提供会话生命周期、交互请求、增量模型与有序活动更新。
 [POS]: 连接控制器动作与本机 Agent。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -96,6 +96,7 @@ class Transcript(QAbstractListModel):
 
 class Conversation(QObject, ClientEvents):
     changed = Signal()
+    activityChanged = Signal(object)
 
     def __init__(self, store, parent=None):
         super().__init__(parent)
@@ -634,6 +635,7 @@ class Conversation(QObject, ClientEvents):
             row["text"] += block["text"][:MAX_TEXT - len(row["text"])]
         else:
             row["blocks"] = [block]
+        self.activityChanged.emit(row)
         modified.add(self.response)
 
     def _upsert(self, key, kind, modified, *, boundary=True):
@@ -693,6 +695,7 @@ class Conversation(QObject, ClientEvents):
             row["detail"] = " → ".join(row[field] for field in ("senderMessageId", "recipientMessageId") if row.get(field))
             if "content" in update:
                 row["blocks"] = blocks(update["content"])
+        self.activityChanged.emit(row)
 
     def _plan(self, event, update, modified, session_id):
         plan = update.get("plan") if event == "plan_update" else update

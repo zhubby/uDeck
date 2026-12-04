@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖会话消息模型、分栏视图、主题和回复组件。
-[OUTPUT]: 提供聊天气泡、等待占位、逐条与翻屏阅读和内联协议操作。
+[OUTPUT]: 提供大字号正式聊天、动态临时活动和待确认操作。
 [POS]: Agent 右栏消息区；会话列表和输入框由 AgentSurface 编排。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -141,15 +141,23 @@ ListView {
     footer: Item {
         objectName: "agentThinkingPlaceholder"
         width: transcript.width
-        height: controller.messages.waiting ? 52 : 0
+        height: controller.messages.waiting ? activity.implicitHeight + 24 : 0
         visible: controller.messages.waiting
-        Row {
+        RowLayout {
+            id: activity
             x: 8
+            width: parent.width - 24
             anchors.verticalCenter: parent.verticalCenter
             spacing: 12
-            AgentIcon { name: surface.state.agentId || "chat-square-text"; size: 22 }
+            AgentIcon {
+                Layout.alignment: Qt.AlignTop
+                Layout.topMargin: 3
+                name: ["tool", "terminal"].includes(controller.messages.activityKind)
+                    ? "terminal" : surface.state.agentId || "chat-square-text"
+                size: 24
+            }
             Row {
-                anchors.verticalCenter: parent.verticalCenter
+                Layout.alignment: Qt.AlignVCenter
                 spacing: 5
                 Repeater {
                     model: 3
@@ -170,12 +178,36 @@ ListView {
                     }
                 }
             }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: host.tr(msg.AGENT_THOUGHT)
-                font.family: host.fontFamily
-                font.pixelSize: 16
-                color: colors.muted
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text {
+                    Layout.fillWidth: true
+                    text: {
+                        const tool = ["tool", "terminal"].includes(controller.messages.activityKind)
+                        const status = ({pending: msg.AGENT_TOOL_PENDING, in_progress: msg.RUNNING,
+                            running: msg.RUNNING, completed: msg.DONE, failed: msg.AGENT_TOOL_FAILED,
+                            cancelled: msg.AGENT_CANCELLED})[controller.messages.activityStatus]
+                        return host.tr(tool ? msg.AGENT_TOOL : msg.AGENT_THOUGHT)
+                            + (tool && status ? "  ·  " + host.tr(status) : "")
+                    }
+                    font.family: host.fontFamily
+                    font.pixelSize: 22
+                    color: colors.accent
+                }
+                Text {
+                    objectName: "agentActivityText"
+                    Layout.fillWidth: true
+                    visible: !!text
+                    text: controller.messages.activityText
+                    textFormat: Text.PlainText
+                    font.family: host.fontFamily
+                    font.pixelSize: 21
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    color: colors.muted
+                }
             }
         }
         onHeightChanged: if (transcript.follow) Qt.callLater(transcript.restoreEnd)
@@ -274,7 +306,7 @@ ListView {
             text: entry.entryText
             textFormat: Text.PlainText
             font.family: host.fontFamily
-            font.pixelSize: 19
+            font.pixelSize: 24
         }
 
         function refreshAudio() {
@@ -373,7 +405,7 @@ ListView {
                     spacing: 5
 
                     RowLayout {
-                        visible: !entry.fromUser
+                        visible: !entry.messageRow
                         Layout.fillWidth: true
                         spacing: 9
                         Text {
@@ -426,7 +458,7 @@ ListView {
                         sourceText: entry.entryText
                         color: entry.entryStatus === "refusal" ? colors.error : colors.text
                         font.family: host.fontFamily
-                        font.pixelSize: entry.messageRow ? 19 : 17
+                        font.pixelSize: entry.messageRow ? 24 : 21
                         codeSurface: colors.panel
                         codeInk: colors.artText
                         markdown: entry.fromAgent || entry.thought || entry.entryKind === "plan"

@@ -1,5 +1,5 @@
 """[INPUT]: 依赖 ACP 客户端回调与会话模型。
-[OUTPUT]: 按事件顺序展示请求、终端输出和交互回执。
+[OUTPUT]: 按事件顺序发布请求、终端活动和交互回执。
 [POS]: Conversation 的客户端回调入口。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -110,6 +110,7 @@ class ClientEvents:
             row["blocks"].append({"type": "text", "text": display_json(status)})
         if value.get("truncated"):
             row["blocks"].append({"type": "text", "text": tr(Msg.AGENT_OUTPUT_TRUNCATED)})
+        self.activityChanged.emit(row)
         for index in modified:
             self.model.redraw(index)
 

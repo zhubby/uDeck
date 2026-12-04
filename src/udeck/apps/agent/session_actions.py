@@ -1,5 +1,5 @@
 """[INPUT]: 依赖共享菜单、会话组件动作和 ACP 控制请求。
-[OUTPUT]: 路由单行会话选项、会话内操作、认证与结构化表单。
+[OUTPUT]: 路由单行会话选项、协议操作菜单、认证与结构化表单。
 [POS]: AgentController 的交互入口。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -24,6 +24,32 @@ from .session_events import records
 
 
 class SessionActions:
+    def _protocol_options(self, kind, since=0):
+        rows = [row for row in self.chat.model.rows[since:] if row.get("kind") == kind and not row.get("origin")]
+        if kind != "subagent":
+            rows = rows[-1:]
+        options = []
+        for row in rows:
+            fields = {item.get("id"): item for item in records(row.get("metadata", {}).get("configOptions"))}
+            for item in records(row.get("blocks")):
+                if item.get("type") != "action" or item.get("disabled"):
+                    continue
+                label = item.get("text", "")
+                if kind == "config":
+                    field = fields.get(item.get("arguments", {}).get("configId"), {})
+                    if field.get("type") != "boolean":
+                        label = " · ".join(filter(None, (field.get("name") or field.get("id"), label)))
+                elif kind == "subagent":
+                    label = " · ".join(filter(None, (row.get("text"), label)))
+                options.append(self.setting_option(
+                    label, lambda item=item: self._choose_action(item), "applications-system",
+                    current=item.get("status") == "selected", navigate=False,
+                ))
+        return options
+
+    def _protocol_menu(self, kind, label, since=0):
+        self.menu(tr(label), lambda: self._protocol_options(kind, since), settings=True)
+
     def _workspace_menu(self, key, default):
         values = {"cwd": default}
         body = tr(Msg.AGENT_PI_ACCESS if key == "pi" else Msg.AGENT_WORKSPACE)
@@ -111,7 +137,9 @@ class SessionActions:
             self._open_remote(params)
         elif operation == "remote_list":
             self.clear_menus()
+            since = len(self.chat.model.rows)
             self.chat.session_action("list", params)
+            self._protocol_menu("remote_sessions", Msg.AGENT_PROTOCOL_REMOTE_SESSIONS, since)
         elif operation == "delete_remote":
             if isinstance(params.get("sessionId"), str):
                 self._confirm_action(Msg.AGENT_DELETE, "delete", params.get("title", ""),

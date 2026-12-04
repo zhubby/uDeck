@@ -1,5 +1,5 @@
 """[INPUT]: 依赖本地模拟 Agent、Qt 事件循环及临时状态目录。
-[OUTPUT]: 验证 ACP 往返、权限、安装事务、系统状态栏、会话按键和回复渲染。
+[OUTPUT]: 验证 ACP、权限、安装、顶栏、正式聊天及菜单协议操作。
 [POS]: Agent 协议与安装边界测试。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -543,7 +543,7 @@ def test_agent_window_shows_providers_and_live_transcript(qt_application, tmp_pa
         controller.chat.respond("once")
         wait_until(lambda: controller.chat.state == "ready")
         transcript = window.findChild(QQuickItem, "agentTranscript")
-        wait_until(lambda: transcript.property("count") == 3)
+        wait_until(lambda: transcript.property("count") == 2)
         assert transcript.height() >= 260
         controller.chat.model.reset([
             {"kind": "user", "text": "Check the project", "status": ""},
@@ -555,15 +555,13 @@ def test_agent_window_shows_providers_and_live_transcript(qt_application, tmp_pa
         tail = transcript.property("contentY")
         controller.dispatch("up")
         wait_until(lambda: transcript.property("contentY") < tail - 1)
-        assert transcript.property("readIndex") == 2
+        assert transcript.property("readIndex") == 1
         for _ in range(16):
-            if transcript.property("readIndex") == 1:
+            if transcript.property("readIndex") == 0:
                 break
             controller.dispatch("up")
-        assert transcript.property("readIndex") == 1
-        wait_until(lambda: transcript.property("canExpand"))
-        controller.dispatch("accept")
-        assert transcript.property("readItem").property("expanded")
+        assert transcript.property("readIndex") == 0
+        assert not transcript.property("canExpand")
         controller.dispatch("left")
         wait_until(lambda: transcript.property("follow") and transcript.property("atYEnd"))
         assert transcript.property("readIndex") == -1
@@ -669,7 +667,7 @@ def test_agent_window_renders_reply_types_and_streams_text(qt_application, tmp_p
         transcript = window.findChild(QQuickItem, "agentTranscript")
 
         model = controller.chat.model
-        model.reset([{"kind": "agent", "text": "", "streaming": True}])
+        model.reset([{"kind": "agent", "text": "#", "streaming": True}])
         wait_until(lambda: list(visible_items(transcript, "agentReplyRow-agent")))
         source_text = "# 项目报告\n- 读取了 **配置** 和 `main.py`。👩🏽‍💻\n" * 4
         model.rows[0]["text"] = source_text
@@ -709,17 +707,8 @@ def test_agent_window_renders_reply_types_and_streams_text(qt_application, tmp_p
         ])
         wait_until(lambda: transcript.property("atYEnd"))
         assert not list(visible_items(transcript, "agentReplyRow-thought"))
-        controller.dispatch("down")
-        wait_until(lambda: transcript.property("readIndex") == 1)
-        controller.dispatch("accept")
-        wait_until(lambda: transcript.property("readItem").property("expanded"))
-        tool = transcript.property("readItem")
-        assert {item.property("sourceText") for item in visible_items(tool, "agentReplyText")} == {
-            "Update settings", "mode=off", "mode=on",
-        }
-        assert {"settings.ini", "term-42", "child-4"} <= {
-            item.property("text") for item in visible_items(tool) if item.property("text") is not None
-        }
+        assert transcript.property("count") == 0
+        assert len(model.rows) == 3
 
         model.reset([
             {"kind": "notice", "text": "Context limit approaching", "detail": "The agent will compact soon."},
@@ -736,17 +725,10 @@ def test_agent_window_renders_reply_types_and_streams_text(qt_application, tmp_p
         assert {"Manifest", "file:///tmp/manifest", "An embedded file."} <= {
             item.property("text") for item in visible_items(audio_row) if item.property("text") is not None
         }
-        transcript.setProperty("follow", False)
-        transcript.positionViewAtBeginning()
-        transcript.setProperty("readIndex", 0)
-        wait_until(lambda: transcript.property("canExpand"))
-        notice = transcript.property("readItem")
-        assert notice.objectName() == "agentReplyRow-notice"
-        assert any(item.property("text") == "Context limit approaching" for item in visible_items(notice))
-        assert not any(item.property("text") == "The agent will compact soon." for item in visible_items(notice))
-        controller.dispatch("accept")
-        wait_until(lambda: any(item.property("text") == "The agent will compact soon."
-                               for item in visible_items(notice)))
+        assert transcript.property("count") == 1
+        assert not list(visible_items(transcript, "agentReplyRow-notice"))
+        assert not list(visible_items(transcript, "agentReplyRow-compaction"))
+        assert not list(visible_items(transcript, "agentReplyRow-subagent"))
         assert not errors, errors
     finally:
         controller.close()
@@ -758,6 +740,7 @@ def test_acp_window_dispatches_command_mode_and_form(qt_application, tmp_path):
     controller = AgentController(tmp_path, tmp_path / "settings.json")
     controller.isolated = True
     engine = QQmlApplicationEngine()
+    engine.addImageProvider("desktop", IconProvider())
     engine.rootContext().setContextProperty("controller", controller)
     engine.rootContext().setContextProperty("windowed", True)
     errors = []
@@ -781,23 +764,19 @@ def test_acp_window_dispatches_command_mode_and_form(qt_application, tmp_path):
         transcript = window.findChild(QQuickItem, "agentTranscript")
         model = controller.chat.model
 
-        def select_row(kind):
-            index = next(i for i, row in enumerate(model.rows) if row["kind"] == kind)
-            transcript.positionViewAtIndex(index, 2)
-            transcript.setProperty("readIndex", index)
-            wait_until(lambda: transcript.property("canExpand"))
+        def open_protocol(label):
+            controller.context()
+            index = next(i for i, row in enumerate(controller.menus[-1]["options"]) if row["title"] == tr(label))
+            controller.choose(index)
+            assert controller.menus[-1]["title"] == tr(label)
 
-        select_row("commands")
-        controller.dispatch("accept")
-        wait_until(lambda: transcript.property("readItem").property("expanded"))
-        controller.dispatch("accept")
+        open_protocol(Msg.AGENT_PROTOCOL_COMMANDS)
+        controller.choose(0)
         prompt = window.findChild(QQuickItem, "agentPrompt")
         wait_until(lambda: prompt.property("text") == "/review" and prompt.hasActiveFocus())
         controller.dispatch("back")
         wait_until(lambda: not prompt.hasActiveFocus())
-        select_row("mode")
-        controller.dispatch("accept")
-        wait_until(lambda: bool(controller.menus))
+        open_protocol(Msg.AGENT_PROTOCOL_MODE)
         controller.choose(1)
         mode = next(row for row in model.rows if row["kind"] == "mode")
         wait_until(lambda: mode["text"] == "Edit")
@@ -805,10 +784,10 @@ def test_acp_window_dispatches_command_mode_and_form(qt_application, tmp_path):
         wait_until(lambda: any(row["kind"] == "config" for row in model.rows))
         config = next(row for row in model.rows if row["kind"] == "config")
         assert config["blocks"][0]["arguments"] == {"configId": "preview", "value": True}
-        select_row("config")
-        controller.dispatch("accept")
-        wait_until(lambda: any(item.property("text") == "Preview"
-                               for item in visible_items(transcript.property("readItem"))))
+        open_protocol(Msg.AGENT_PROTOCOL_CONFIG)
+        assert any(row["title"] == "Preview" for row in controller.menus[-1]["options"])
+        controller.dispatch("back")
+        controller.dispatch("back")
         controller.insertPrompt.emit("form")
         wait_until(prompt.hasActiveFocus)
         QTest.keyClick(window, Qt.Key.Key_Return)

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖共享窗口、主题、Agent 控制器与 ACP 消息模型。
-[OUTPUT]: 提供分栏聊天、离线草稿提交、手柄阅读和按键提示。
+[OUTPUT]: 提供大字号分栏聊天、离线草稿提交、手柄阅读和按键提示。
 [POS]: Agent 的内容视图。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -159,14 +159,14 @@ Item {
                         Text {
                             text: surface.state.agentName || ""
                             font.family: host.fontFamily
-                            font.pixelSize: 20
+                            font.pixelSize: 25
                             font.weight: Font.DemiBold
                             color: colors.text
                             textFormat: Text.PlainText
                         }
                         Rectangle {
                             Layout.preferredWidth: connection.implicitWidth + 16
-                            Layout.preferredHeight: 22
+                            Layout.preferredHeight: 27
                             radius: 5
                             color: surface.state.turn ? colors.selected : colors.panel
                             Row {
@@ -184,7 +184,7 @@ Item {
                                     id: connectionLabel
                                     text: surface.state.connection || ""
                                     font.family: host.fontFamily
-                                    font.pixelSize: 13
+                                    font.pixelSize: 17
                                     color: surface.state.connectionState === "ready" ? "#a7cea4"
                                         : surface.state.connectionState === "idle" ? colors.muted : colors.accent
                                 }
@@ -201,7 +201,7 @@ Item {
                             Layout.fillWidth: true
                             text: surface.state.workspace || ""
                             font.family: host.fontFamily
-                            font.pixelSize: 13
+                            font.pixelSize: 16
                             color: colors.muted
                             textFormat: Text.PlainText
                             elide: Text.ElideMiddle
@@ -243,7 +243,7 @@ Item {
                     anchors.centerIn: parent
                     width: Math.min(parent.width - 36, 520)
                     spacing: 14
-                    visible: transcript.count === 0
+                    visible: transcript.count === 0 && !controller.messages.waiting
 
                     Rectangle {
                         Layout.alignment: Qt.AlignHCenter
@@ -272,7 +272,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         color: colors.muted
                         font.family: host.fontFamily
-                        font.pixelSize: 18
+                        font.pixelSize: 22
                     }
                     AgentButton {
                         Layout.alignment: Qt.AlignHCenter
@@ -300,7 +300,7 @@ Item {
                     Layout.fillWidth: true
                     text: surface.attachments.join("  ·  ")
                     font.family: host.fontFamily
-                    font.pixelSize: 15
+                    font.pixelSize: 19
                     color: colors.muted
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
@@ -325,7 +325,7 @@ Item {
                 objectName: "agentComposerBar"
                 visible: surface.state.session !== ""
                 Layout.fillWidth: true
-                Layout.preferredHeight: 54
+                Layout.preferredHeight: 62
                 radius: 14
                 color: composer.activeFocus ? colors.header : colors.panel
                 border.color: composer.activeFocus ? colors.accent : colors.border
@@ -347,7 +347,7 @@ Item {
                     color: colors.text
                     palette: surface.colors.controls
                     font.family: host.fontFamily
-                    font.pixelSize: 19
+                    font.pixelSize: 24
                     leftPadding: 12
                     rightPadding: 0
                     verticalAlignment: TextInput.AlignVCenter

@@ -1,6 +1,6 @@
 /*
 [INPUT]: 依赖控制器会话索引、当前会话身份、主题和共享焦点框。
-[OUTPUT]: 提供会话列表、可由手柄选中的新建入口与会话操作。
+[OUTPUT]: 只以会话主题和 Agent 类型展示列表，保留手柄新建与操作。
 [POS]: Agent 左栏；选择会话只切换本地历史，续聊由右栏发起。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -32,7 +32,7 @@ Rectangle {
             text: host.tr(msg.AGENT_SESSIONS)
             color: colors.text
             font.family: host.fontFamily
-            font.pixelSize: 19
+            font.pixelSize: 23
             font.weight: Font.DemiBold
         }
         AgentButton {
@@ -92,7 +92,7 @@ Rectangle {
                 readonly property bool current: modelData.id === sidebar.state.session
                 objectName: "agentSession-" + modelData.id
                 width: sessions.width
-                height: 94
+                height: 88
                 radius: 8
                 color: current ? colors.selected : colors.panel
                 border.color: current ? colors.border : colors.rowBorder
@@ -103,37 +103,30 @@ Rectangle {
                     anchors.margins: 10
                     spacing: 4
                     Text {
+                        objectName: "agentSessionTitle"
                         Layout.fillWidth: true
                         text: row.modelData.title
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
                         font.family: host.fontFamily
-                        font.pixelSize: 17
+                        font.pixelSize: 23
                         font.weight: Font.DemiBold
                         color: colors.text
                     }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
-                        AgentIcon { name: row.modelData.agent; size: 14 }
+                        AgentIcon { name: row.modelData.agent; size: 18 }
                         Text {
+                            objectName: "agentSessionType"
                             Layout.fillWidth: true
                             text: row.modelData.agentName
                             textFormat: Text.PlainText
                             elide: Text.ElideRight
                             font.family: host.fontFamily
-                            font.pixelSize: 13
+                            font.pixelSize: 18
                             color: colors.muted
                         }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: row.modelData.directory
-                        textFormat: Text.PlainText
-                        elide: Text.ElideMiddle
-                        font.family: host.fontFamily
-                        font.pixelSize: 12
-                        color: colors.muted
                     }
                 }
                 MouseArea {
@@ -159,7 +152,7 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
                 color: colors.muted
                 font.family: host.fontFamily
-                font.pixelSize: 16
+                font.pixelSize: 20
             }
         }
         AgentButton {

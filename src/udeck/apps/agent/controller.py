@@ -1,5 +1,5 @@
 """[INPUT]: 依赖共享窗口、ACP 会话、聊天代理和用户级安装事务。
-[OUTPUT]: 提供会话列表、聊天展示、输入提交、手柄焦点与 Agent 管理。
+[OUTPUT]: 提供会话列表、简洁聊天、协议操作菜单、输入提交与手柄焦点。
 [POS]: Agent 的 QML 与桌面入口。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -266,6 +266,14 @@ class AgentController(AppController, SessionActions):
             return
         options = [(tr(Msg.AGENT_NEW), self.newSession), (tr(Msg.AGENT_HISTORY), self.showHistory),
                    (tr(Msg.SETTINGS), self.settings)]
+        if self.chat.state in {"ready", "sending"}:
+            controls = [("subagent", Msg.AGENT_SUBAGENT)]
+            if self.chat.state == "ready":
+                controls += [("commands", Msg.AGENT_PROTOCOL_COMMANDS),
+                             ("mode", Msg.AGENT_PROTOCOL_MODE), ("config", Msg.AGENT_PROTOCOL_CONFIG)]
+            for kind, label in controls:
+                if self._protocol_options(kind):
+                    options.append((tr(label), lambda kind=kind, label=label: self._protocol_menu(kind, label)))
         if self.chat.state in {"sending", "stopping"}:
             options.insert(0, (tr(Msg.AGENT_STOP), self.stopTurn))
         elif self.chat.key and self.chat.state == "idle":
