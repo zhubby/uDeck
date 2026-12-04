@@ -1,5 +1,5 @@
 """[INPUT]: 依赖共享菜单、会话组件动作和 ACP 控制请求。
-[OUTPUT]: 路由会话内操作、认证与结构化表单。
+[OUTPUT]: 路由单行会话选项、会话内操作、认证与结构化表单。
 [POS]: AgentController 的交互入口。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -62,16 +62,23 @@ class SessionActions:
 
         def options():
             return [
-                (tr(Msg.OPEN), open_session),
-                (tr(Msg.FOLDER_PATH), lambda: configure(Msg.FOLDER_PATH, "cwd", default), values["cwd"]),
-                (tr(Msg.AGENT_ADDITIONAL_DIRECTORIES), lambda: configure(
-                    Msg.AGENT_ADDITIONAL_DIRECTORIES, "additionalDirectories", "[]")),
-                (tr(Msg.AGENT_SYSTEM_PROMPT), lambda: configure(Msg.AGENT_SYSTEM_PROMPT, "systemPrompt", "")),
-                (tr(Msg.AGENT_PROTOCOL_MODE), system_mode, values.get("systemMode", "append")),
-                (tr(Msg.AGENT_MCP_SERVERS), lambda: configure(Msg.AGENT_MCP_SERVERS, "mcpServers", "[]")),
+                self.setting_option(tr(Msg.OPEN), open_session, "media-playback-start", navigate=False),
+                self.setting_option(tr(Msg.FOLDER_PATH), lambda: configure(Msg.FOLDER_PATH, "cwd", default),
+                                    "folder", values["cwd"], path=True),
+                self.setting_option(tr(Msg.AGENT_ADDITIONAL_DIRECTORIES), lambda: configure(
+                    Msg.AGENT_ADDITIONAL_DIRECTORIES, "additionalDirectories", "[]"),
+                    "folder", values.get("additionalDirectories", "[]")),
+                self.setting_option(tr(Msg.AGENT_SYSTEM_PROMPT), lambda: configure(
+                    Msg.AGENT_SYSTEM_PROMPT, "systemPrompt", ""),
+                    "document-edit", values.get("systemPrompt", "").strip() or tr(Msg.NONE)),
+                self.setting_option(tr(Msg.AGENT_PROTOCOL_MODE), system_mode, "applications-system",
+                                    values.get("systemMode", "append")),
+                self.setting_option(tr(Msg.AGENT_MCP_SERVERS), lambda: configure(
+                    Msg.AGENT_MCP_SERVERS, "mcpServers", "[]"),
+                    "network-connect", values.get("mcpServers", "[]")),
             ]
 
-        self.menu(tr(Msg.AGENT_WORKSPACE_OPTIONS), options, body)
+        self.menu(tr(Msg.AGENT_WORKSPACE_OPTIONS), options, body, settings=True)
 
     def _session_action(self, operation, params):
         if operation == "attach" and self.chat.state == "ready":

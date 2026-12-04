@@ -13,7 +13,7 @@ client_calls.py: 授权目录内的文本文件操作、终端输出与结构化
 client_events.py: 按事件顺序展示客户端请求、终端输出和交互回执。
 conversation.py: ACP 更新排序、消息模型、会话权限与取消。
 install.py: 安装暂存、上游校验、握手、版本切换与回退。
-session_actions.py: 会话操作、连接选项、附件与交互表单的共享菜单。
+session_actions.py: 单行会话选项在右侧显示当前值；会话操作、附件与交互表单的共享菜单。
 session_events.py: 会话元数据、结束原因与组件动作的数据格式。
 session_rpc.py: 按 ACP 能力校验会话请求，并限制子会话操作。
 sessions.py: SQLite 会话索引、消息历史与回放去重。
