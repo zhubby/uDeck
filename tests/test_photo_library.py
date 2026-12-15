@@ -1,0 +1,66 @@
+"""[INPUT]: 依赖受控扫描与真实临时目录。
+[OUTPUT]: 校验首屏、撤销和来源上限。
+[POS]: 照片库回归。
+[PROTOCOL]: Update this header on change, then check AGENTS.md
+"""
+
+import threading
+import time
+
+import pytest
+from PySide6.QtCore import QThreadPool
+
+from udeck.apps.common.state import AppState
+from udeck.apps.photo import library
+from udeck.apps.photo.files import open_verified, photo_item, photo_source
+
+
+def test_cancel_after_first_batch(qt_application, tmp_path, monkeypatch):
+    source = photo_source(tmp_path)
+    for n in range(16):
+        (tmp_path / f"{n}.jpg").write_bytes(b"hello")
+    lib = library.PhotoLibrary(AppState("photo", tmp_path))
+    lib.sources = [source]
+    resume = threading.Event()
+    monkeypatch.setattr(library, "photo_digest", lambda *_: resume.wait(5) and "ok")
+    try:
+        lib.refresh()
+        stop = time.monotonic() + 3
+        while not lib.visible_rows() and time.monotonic() < stop:
+            qt_application.processEvents()
+            time.sleep(.005)
+        assert len(lib.visible_rows()) >= 15 and not lib.items
+        with open_verified(lib.visible_rows()[0]) as stream:
+            assert stream.read() == b"hello"
+        lib.cancel_scan()
+        assert not lib.visible_rows()
+    finally:
+        resume.set()
+        QThreadPool.globalInstance().waitForDone(5000)
+        qt_application.processEvents()
+    assert not lib.items and not lib.pending
+
+
+@pytest.mark.parametrize("count", [20000, 20001])
+def test_source_limit(count, tmp_path, monkeypatch):
+    def candidates(*_):
+        for n in range(count):
+            yield dict(path=str(n), relative=str(n), version=[1])
+    monkeypatch.setattr(library, "candidates", candidates)
+    monkeypatch.setattr(library, "photo_digest", lambda *_: "digest")
+    batches = []
+    rows, truncated = library.scan_photos(photo_source(tmp_path), lambda: False, {}, batches.append, 12)
+    assert len(batches[0]) == 12 and len(rows) == 20000
+    assert truncated == (count > 20000)
+
+
+def test_overlap(tmp_path):
+    sub = tmp_path / "sub"
+    sub.mkdir()
+    path = sub / "same.jpg"
+    path.touch()
+    lib = library.PhotoLibrary(AppState("photo", tmp_path))
+    lib.sources = [photo_source(tmp_path), photo_source(sub)]
+    lib.items = [photo_item(s, path) for s in lib.sources]
+    assert lib.visible_rows() == lib.items[:1]
+    assert lib.visible_rows(lib.sources[1].id) == lib.items[1:]

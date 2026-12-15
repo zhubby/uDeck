@@ -19,6 +19,7 @@ from udeck.apps.common.library import Library, Source
 from udeck.apps.common.state import AppState
 from udeck.apps.emulator.library import EmulatorLibrary
 from udeck.apps.emulator.playlists import generate_playlists
+from udeck.apps.photo.library import PhotoLibrary
 
 
 @pytest.fixture
@@ -35,6 +36,7 @@ def home(tmp_path, monkeypatch):
 
 
 @pytest.fixture(params=[
+    ("photo", "Pictures", "trip/IMG2.JPG"),
     ("music", "Music", "albums/original.wav"),
     ("video", "Video", "clips/original.mp4"),
     ("reader", "Books", "books/original.txt"),
@@ -46,6 +48,8 @@ def content(request):
 
 def library_for(app, directory, catalog):
     state = AppState(app, directory)
+    if app == "photo":
+        return PhotoLibrary(state)
     return EmulatorLibrary(state, catalog) if app == "emulator" else Library(app, state)
 
 

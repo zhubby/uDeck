@@ -3,5 +3,6 @@
 
 __init__.py: 只读照片应用的包入口。
 files.py: 校验本地来源与文件版本，按相对路径自然排序。
+library.py: 批量发布可见行，来源扫描成功后替换索引。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

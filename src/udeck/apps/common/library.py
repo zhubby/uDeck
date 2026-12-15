@@ -180,6 +180,7 @@ class ScanTask(QRunnable):
 class Library(QObject):
     changed = Signal()
     lost = Signal(str)
+    create_source = staticmethod(Source.create)
 
     def __init__(self, app, state, parent=None):
         super().__init__(parent)
@@ -201,7 +202,7 @@ class Library(QObject):
 
     def add(self, path):
         existing = next((s for s in self.sources if s.path == str(Path(path).expanduser().resolve())), None)
-        source = Source.create(path, existing.id if existing else None)
+        source = self.create_source(path, existing.id if existing else None)
         if existing:
             self.sources.remove(existing)
         self.sources.append(source)
@@ -217,7 +218,7 @@ class Library(QObject):
         self.errors.pop("default-source", None)
         if not self.sources and self.app in DEFAULT_FOLDERS:
             try:
-                source = Source.create(Path.home() / DEFAULT_FOLDERS[self.app])
+                source = self.create_source(Path.home() / DEFAULT_FOLDERS[self.app])
             except FileNotFoundError:
                 pass
             except (OSError, ValueError) as error:
@@ -231,12 +232,15 @@ class Library(QObject):
             if not source.available():
                 continue
             self.pending.add(source.id)
-            task = ScanTask(self.generation, source, self.app, self.cancel, cache)
+            task = self.make_task(source, cache)
             task.signals.done.connect(self._done)
             task.signals.covers.connect(self._covers)
             self.tasks.append(task)
             QThreadPool.globalInstance().start(task)
         self.changed.emit()
+
+    def make_task(self, source, cache):
+        return ScanTask(self.generation, source, self.app, self.cancel, cache)
 
     def _done(self, generation, source_id, items, error):
         self.tasks = [t for t in self.tasks if not (t.generation == generation and t.source.id == source_id)]
