@@ -169,10 +169,14 @@ text_item = {"path": str(text_path), "name": text_path.name, "directory": False}
 
 def show_preview(path, item):
     modal = {**preview(path), "item": item}
+    if modal["previewType"] == "image":
+        target = controller._file_application(item)
+        assert target and target["id"] == "io.github.zhubby.uDeck.Photo.desktop"
+        modal["canOpen"] = not target["disabled"]
     if modal.get("previewType") == "image" and len(sys.argv) > 6 and sys.argv[6]:
         modal["previewImage"] = sys.argv[6]
     controller._push(modal)
-    wait_events(80)
+    wait_dialog_geometry(panel)
     content = window.findChild(QObject, "dialogContent")
     assert content.property("height") + 40 <= panel.property("height") + 1
     details = window.findChild(QObject, "filePreviewDetails")
@@ -208,6 +212,7 @@ assert preview_image.property("implicitWidth") > 0, "Image preview did not load 
 assert preview_image.property("implicitHeight") > 0
 hints = window.findChild(QObject, "modalFooter").property("hints").toVariant()
 assert controller.translate(controller.messageKeys["SCROLL"], language) not in [hint["label"] for hint in hints]
+assert controller.translate(controller.messageKeys["OPEN"], language) in [hint["label"] for hint in hints]
 assert window.grabWindow().save(str(output / "preview-image.png"))
 controller.dispatch("back")
 archive_path = output / "backup.zip"

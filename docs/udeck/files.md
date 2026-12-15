@@ -35,11 +35,15 @@
 | --- | --- | --- |
 | 音乐 | MP3、FLAC、OGG、OPUS、M4A、AAC、WAV、AIFF | Music |
 | 视频 | MP4、MKV、WEBM、MOV、AVI、M4V、TS | Video |
+| 照片 | JPG、JPEG、PNG、WebP、BMP | Photo |
 | 文档 | TXT、PDF、EPUB、MOBI | Reader |
 | 其他文本和图片 | 受限预览支持的格式 | 预览与详情 |
 | ZIP、目录、其他格式 | — | 元数据详情 |
 
 TXT 的预览与详情仍可查看文本，并确认进入 Reader。
+照片可从「预览与详情」进入 Photo。确认打开只浏览当前目录的普通图片。
+临时浏览不新增图库来源。按 B 回到原目录及选中项。
+Photo 缺失时保留受限预览。符号链接和回收站条目不能启动 Photo。
 文件符号链接和回收站内容不启动应用。
 应用冷启动与已有实例接收同一绝对路径参数。
 未索引文件触发父目录扫描，连续请求只保留最新目标。

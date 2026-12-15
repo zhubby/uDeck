@@ -298,7 +298,7 @@ def test_application_views_and_startup_filter_external_entries(controller):
 def test_external_only_saved_category_falls_back_to_native_apps(tmp_path, deferred):
     application = QCoreApplication.instance() or QCoreApplication([])
     config = ConfigStore(tmp_path / "settings.json")
-    config.data["preferences"]["category"] = "Graphics"
+    config.data["preferences"]["category"] = "Education"
     shell = ShellController(MockBackend(), config=config, mock=True, defer_startup=deferred)
     try:
         if deferred:

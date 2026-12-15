@@ -23,7 +23,7 @@ REQUIRED_PACKAGES = (
     "python3-pyside6.qtqml", "python3-pyside6.qtdbus", "python3-pyside6.qtmultimedia",
     "python3-pyside6.qtquickcontrols2", "qml6-module-qtquick", "qml6-module-qtquick-controls",
     "qml6-module-qtquick-layouts", "qml6-module-qtquick-window", "qml6-module-qtqml-workerscript",
-    "qml6-module-qtquick-templates", "qt6-svg-plugins", "qt6-wayland", "labwc", "xwayland",
+    "qml6-module-qtquick-templates", "qt6-svg-plugins", "qt6-image-formats-plugins", "qt6-wayland", "labwc", "xwayland",
     "wlr-randr", "wl-mirror", "grim", "libwayland-client0", "libxkbcommon0", "xkb-data", "procps", "network-manager", "wpasupplicant",
     "dnsmasq-base", "nftables", "bluez", "systemd", "samba", "samba-common-bin", "polkitd", "libpam-systemd", "tzdata", "pipewire-audio",
     "pulseaudio-utils", "libglib2.0-bin", "gvfs", "udisks2", "swayidle", "swaylock", "wlopm",

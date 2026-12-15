@@ -35,6 +35,11 @@ Copyright: 2020-2026 Paweł Kuna
 License: MIT
 Comment: The complete original LICENSE.txt and provenance manifest are installed with the icons.
 
+Files: src/udeck/assets/home-icons/*.svg packaging/apps/io.github.zhubby.uDeck.Photo.svg
+Copyright: 2019-2024 The Bootstrap Authors
+License: MIT
+Comment: The license, NOTICE and manifest ship with the home icons.
+
 Files: src/udeck/apps/agent/qml/icons/*.svg
 Copyright: The Bootstrap Authors and LobeHub contributors
 License: MIT

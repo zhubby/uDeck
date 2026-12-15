@@ -24,7 +24,7 @@ from udeck.mock import MockBackend
 
 SUPPORTED_FILES = [
     (suffix, target)
-    for app, target in (("music", "Music"), ("video", "Video"), ("reader", "Reader"))
+    for app, target in (("music", "Music"), ("video", "Video"), ("reader", "Reader"), ("photo", "Photo"))
     for suffix in sorted(EXTENSIONS[app])
 ]
 
@@ -422,7 +422,7 @@ def test_native_file_preview_offers_only_the_internal_target(controller, monkeyp
     assert launched == [("io.github.zhubby.uDeck.Music.desktop", (item["path"],))]
 
 
-@pytest.mark.parametrize("name", ["track2.flac", "clip.mp4", "a.txt"])
+@pytest.mark.parametrize("name", ["track2.flac", "clip.mp4", "a.txt", "旅行 01.WEBP"])
 def test_missing_native_application_falls_back_to_details(controller, monkeypatch, name):
     instance, application, directory = controller
     (directory / name).write_bytes(b"fixture")
@@ -439,7 +439,7 @@ def test_missing_native_application_falls_back_to_details(controller, monkeypatc
     assert "not installed" in str(instance.modal["openNotice"])
 
 
-@pytest.mark.parametrize("name", ["track2.flac", "clip.mp4", "a.txt"])
+@pytest.mark.parametrize("name", ["track2.flac", "clip.mp4", "a.txt", "旅行 01.WEBP"])
 def test_file_symlink_never_launches_a_native_target(controller, monkeypatch, name):
     instance, application, directory = controller
     (directory / name).write_bytes(b"fixture")
@@ -454,17 +454,18 @@ def test_file_symlink_never_launches_a_native_target(controller, monkeypatch, na
     assert not instance.modal.get("canOpen")
 
 
-def test_image_activation_uses_the_safe_preview(controller):
+def test_photo_explicit_preview_offers_internal_open(controller):
     instance, application, directory = controller
     path = directory / "picture.png"
     image = QImage(32, 16, QImage.Format.Format_RGB32)
     image.fill(0xEDB866)
     assert image.save(str(path))
     item = next(item for item in instance.operations.list_directory(directory) if item["path"] == str(path))
-    instance._activate_file(item)
+    assert instance._file_application({**item, "trash": True}) is None
+    instance._file_preview(item)
     wait_until(application, lambda: not instance.busy)
     assert instance.modal["previewType"] == "image"
-    assert not instance.modal["canOpen"]
+    assert instance.modal["canOpen"]
     assert instance.modal["previewImage"].startswith("data:image/png;base64,")
 
 

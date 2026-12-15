@@ -12,7 +12,7 @@
 - [文件工作区](udeck/files.md)：浏览、格式关联、传输与回收站。
 - [共享](udeck/sharing.md)：SMB 服务与网络授权。
 - [网页文件访问](udeck/files-network-access.md)：目录、传输和开放时长。
-- [内置应用](apps/README.md)：Music、Video、Browser、Reader 和 Emulator。
+- [内置应用](apps/README.md) 介绍 Music、Video、Photo、Browser、Reader、Emulator 和 Agent。
 - [模拟器](apps/emulator.md)：列表、核心、RetroArch 原生存档和 rclone。
 - [Terminal](udeck/terminal.md)：PTY、输入、默认终端和原生插件。
 - [Console](console/README.md)：应用身份、资源统计和退出。
@@ -29,6 +29,7 @@
 ## 待实现设计
 
 - [Photo 照片查看器](superpowers/specs/2026-12-15-photo-design.md) 说明图库、手柄浏览和 Files 临时打开行为。
+- [Photo 实施计划](superpowers/plans/2026-12-15-photo.md) 列出任务依赖、回归用例和设备验收步骤。
 
 ## 技术与验证
 

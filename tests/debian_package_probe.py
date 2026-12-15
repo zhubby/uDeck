@@ -78,6 +78,12 @@ def main():
         assert not any(path.startswith(("./etc/", "./home/", "./root/", "./boot/")) for path in members)
         owned.update(members)
     assert set(packages) == {"udeck"}
+    assert "qt6-image-formats-plugins" in subprocess.check_output(
+        ["dpkg-deb", "--field", str(packages["udeck"]), "Depends"], text=True)
+    for name in ("PhotoSurface", "PhotoGrid", "PhotoViewer"):
+        assert f"./usr/lib/python3/dist-packages/udeck/apps/photo/qml/{name}.qml" in owned
+    assert "./usr/share/applications/io.github.zhubby.uDeck.Photo.desktop" in owned
+    assert "./usr/share/icons/hicolor/scalable/apps/io.github.zhubby.uDeck.Photo.svg" in owned
     assert "qt6-svg-plugins" in subprocess.check_output(
         ["dpkg-deb", "--field", str(packages["udeck"]), "Depends"], text=True)
     assert "rclone" in subprocess.check_output(
@@ -188,8 +194,9 @@ def main():
                "QT_QUICK_CONTROLS_STYLE": "Basic", "QTWEBENGINE_DISABLE_SANDBOX": "1"}
         env.pop("PYTHONPATH", None)
         run(["udeck", "--mock", "--windowed", "--smoke-test"], env=env)
-        for app in ("music", "video", "browser", "reader", "emulator"):
-            run(["udeck-" + app, "--isolated", "--smoke-test"], env=env)
+        for app in ("music", "video", "browser", "reader", "emulator", "photo"):
+            launcher = ["udeck-app", "photo"] if app == "photo" else ["udeck-" + app]
+            run([*launcher, "--isolated", "--smoke-test"], env=env)
             run(["dbus-run-session", "--", "python3", "-I", str(Path(__file__).with_name("apps_ipc_probe.py")),
                  app, str(temporary / "ipc" / app)], env=env, timeout=45)
         marker = temporary / "installed-terminal.txt"

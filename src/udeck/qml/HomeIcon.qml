@@ -13,6 +13,7 @@ Image {
         terminal: "terminal-fill.svg",
         music: "music-note-beamed.svg",
         video: "play-btn-fill.svg",
+        photo: "image-fill.svg",
         reader: "book-fill.svg",
         emulator: "controller.svg",
         browser: "globe2.svg",

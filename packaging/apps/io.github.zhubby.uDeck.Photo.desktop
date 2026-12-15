@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=uDeck Photo
+Name[zh_CN]=uDeck 照片
+Exec=udeck-app photo %f
+TryExec=udeck-app
+Icon=io.github.zhubby.uDeck.Photo
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=image/jpeg;image/png;image/webp;image/bmp;
+StartupWMClass=io.github.zhubby.uDeck.Photo

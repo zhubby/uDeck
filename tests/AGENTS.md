@@ -135,7 +135,7 @@ test_games_catalog.py: pytest 回归入口，验证 games_catalog 边界。
 test_games_management.py: pytest 回归入口，验证 games_management 边界。
 test_games_qml.py: pytest 回归入口，验证 games_qml 边界。
 test_games_regressions.py: 目录、引擎退出与受控窗口确认回归。
-test_home.py: 首页固定入口、Console 名称与焦点恢复回归。
+test_home.py: 首页九个固定入口、Console 名称与焦点恢复回归。
 test_agent.py: ACP、认证、历史、安装回退、顶栏、正式聊天与协议菜单回归。
 test_agent_sessions.py: 会话切换、忙碌保护、草稿、手柄翻屏与协议菜单目标回归。
 test_agent_submission.py: 自动重连单次发送、失败附件保留与关闭取消回归。

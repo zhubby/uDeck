@@ -49,6 +49,7 @@ def test_missing_and_incompatible_packages_are_distinguished():
     assert "python3-pyside6.qtquick" in report["incompatible"]
     assert "labwc" in report["incompatible"]
     assert "gvfs" in report["missing"]
+    assert "qt6-image-formats-plugins" in report["missing"]
     assert "wpasupplicant" in report["missing"]
     assert "bluez" not in report["missing"]
     assert report["ready"] is False

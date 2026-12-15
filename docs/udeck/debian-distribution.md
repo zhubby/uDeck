@@ -6,7 +6,7 @@
 
 | 包 | 内容 |
 | --- | --- |
-| `udeck`（arm64） | 桌面壳、共享资源、labwc 会话、原生终端及 Music、Video、Browser、Reader、Emulator 全部应用 |
+| `udeck`（arm64） | 桌面壳、共享资源、labwc 会话、原生终端及 Music、Video、Photo、Browser、Reader、Emulator、Agent |
 
 一个包统一版本、完整安装。现有单包直接升级；安装器遇到历史拆分包 `udeck-shell`、`udeck-terminal`、`udeck-apps` 时先卸载再安装。用户配置与内容保留，旧 Games 身份和状态不自动迁移。源码按 common/media 和五应用模块组织。
 
@@ -30,7 +30,7 @@
 | 镜像硬件底座 | ClockworkPi 内核、设备树、CM4 启动固件、DRM/KMS/Mesa、键盘固件、背光与电池 sysfs；由镜像提供，不随 uDeck 替换 |
 | Python | `python3 >= 3.11, << 3.14`、`python3-dbus-next`、`python3-evdev`、`python3-gi` |
 | Qt 桌面 | PySide6 QtQuick、QtQml、QtDBus、QtMultimedia、QtQuickControls2；直接使用的 PySide6 模块固定 `>= 6.8, << 6.9` |
-| QML 与图像 | QtQuick、Controls、Layouts、Window、WorkerScript、Templates QML 模块，`qt6-svg-plugins`、`qt6-wayland` |
+| QML 与图像 | QtQuick、Controls、Layouts、Window、WorkerScript、Templates QML 模块，`qt6-svg-plugins`、`qt6-image-formats-plugins`、`qt6-wayland` |
 | Wayland 会话 | `labwc >= 0.9`、`xwayland`、`wlr-randr`、`wl-mirror`、`libwayland-client0`、`libxkbcommon0`、`xkb-data`、`procps` |
 | 系统与授权 | `systemd`、`libpam-systemd`、`dbus-user-session`、`lxpolkit`、`tzdata`；沿用镜像显示管理器 |
 | Wi-Fi 与热点 | `network-manager`、`wpasupplicant`、`dnsmasq-base`、`nftables`；不安装独立 dnsmasq 服务或修改原网络配置 |

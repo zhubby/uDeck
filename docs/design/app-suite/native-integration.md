@@ -6,6 +6,7 @@
 | --- | --- |
 | 桌面与会话 | Python/PySide6、Qt Quick、labwc、会话 D-Bus |
 | Music / Video | 共享 QtMultimedia 引擎，QML VideoOutput |
+| Photo | 后台 QImageReader 解码，按版本向 QQuickImageProvider 发布 |
 | Browser | QtWebEngine，独立持久 profile |
 | Reader PDF | QtPdf |
 | Reader TXT / EPUB / MOBI | 固定 Foliate、受限 loopback 服务、非持久 WebEngine profile |
@@ -30,6 +31,14 @@ Music 与 Video 通过会话协议协调播放所有权。
 开始或恢复即暂停另一播放器，保留其位置和队列。
 TS 的索引副本只用于播放，不替代原内容身份。
 引擎、准备代次和暂停意图由当前请求共同约束。
+
+## 照片
+
+Photo 复用共享来源和索引。首批路径先发布，后台补齐指纹。
+按来源成功提交索引，取消后恢复上次成功结果。
+缩略图缓存位于 `$XDG_CACHE_HOME/udeck/photo/`，上限 128 MiB。
+已解码帧缓存上限为 64 MiB。解码缓冲和显示纹理另占内存。
+Files 请求先校验本地文件，再在后台枚举同级图片。临时列表与缩略图均不写盘。
 
 ## 浏览器与阅读器
 

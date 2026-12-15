@@ -2,7 +2,7 @@
 
 uDeck 是面向 uConsole 物理按键的原生桌面。
 目标环境为 CM4、Debian 13 arm64、Qt 6.8、labwc 和 1280×720 横屏。
-它提供桌面、文件、系统设置、Console 和七个内置应用。
+它提供桌面、文件、系统设置、Console 和八个内置应用。
 安装与升级见[Debian 发行指南](debian-distribution.md)，
 开发预览见[开发指南](development.md)。
 
@@ -32,7 +32,7 @@ udeckctl doctor --json
 ## 桌面与按键
 
 顶部为主页、应用、Console、文件四页，设置从首页进入。
-首页固定展示终端、音乐、视频、阅读器、模拟器、浏览器和设置。
+首页依次展示 Agent、模拟器、浏览器、音乐、视频、照片、阅读器、终端和设置。
 方向键随焦点横向滚动，到边界停止。
 收藏与最近使用不改变首页顺序。
 
@@ -61,7 +61,7 @@ udeckctl doctor --json
 
 ## 内置应用与文件
 
-内置应用包括 Terminal、Music、Video、Browser、Reader、Emulator 和 Agent。
+内置应用包括 Terminal、Music、Video、Photo、Browser、Reader、Emulator 和 Agent。
 文件按共享格式表进入内置应用，其他格式使用预览或详情。
 网页未知协议不能唤起系统处理器。
 受控 RetroArch、锁屏和授权组件保留。
@@ -76,6 +76,7 @@ udeckctl doctor --json
 [应用指南](../apps/README.md)说明内容目录和引擎能力。
 Music、Video、Reader 未配置来源时分别扫描
 `~/Music`、`~/Video`、`~/Books`。
+Photo 默认扫描 `~/Pictures`。按 Y 添加其他照片来源。
 [模拟器](../apps/emulator.md)使用 Libretro 列表、
 用户提供的 ROM/固件和 RetroArch 原生存档。
 [Terminal](terminal.md)保留独立 PTY，切回桌面不会结束任务。

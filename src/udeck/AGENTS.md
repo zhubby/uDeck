@@ -20,7 +20,7 @@ desktop.py: 桌面元数据索引、Exec 解析与固定内置模块启动。
 display.py: Micro-HDMI 热插拔、复制进程、扩展坐标与布局回退。
 directions.py: 方向接口连接预筛选、修饰键隔离与松键读取。
 emulator_saves/: 原生存档、历史快照和云同步。
-file_controller.py: 文件浏览、音乐视频文档全格式关联、内置白名单与预览任务。
+file_controller.py: 文件浏览、影音照片和文档关联、内置白名单与预览任务。
 file_icons.py: 文件类型到图标的映射。
 file_jobs.py: 后台文件任务与源路径去重。
 file_locations.py: 用户目录、挂载点与卸载。
@@ -29,7 +29,7 @@ file_preview.py: 常规文件安全读取与预览。
 file_trash.py: 回收站目录、身份和文件恢复。
 files.py: 文件查询、名称校验与基础操作；不提供系统默认打开。
 fonts/: 界面与阅读字体、许可证和来源。
-home.py: 首页快捷入口。
+home.py: 首页九个固定入口，包括视频与阅读器之间的照片。
 hotspot.py: 热点名称校验与公开状态。
 hotspot_backend.py: 设备绑定的 NetworkManager 热点配置。
 hotspot_controller.py: 热点菜单与按钮导航。

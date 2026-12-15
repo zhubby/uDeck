@@ -4,7 +4,7 @@
 成员清单：
 
 changelog: Debian 包版本与变更记录。
-control: arm64 构建依赖、运行依赖与单包声明。
+control: arm64 构建与运行依赖，含 Photo 的 Qt 图像格式插件。
 copyright: 源码、字体与上游资源的许可证清单。
 rules: 原生终端编译、隔离测试与 Debian 载荷生成。
 udeck.install: Python 模块、QML、资源与会话入口的安装路径。

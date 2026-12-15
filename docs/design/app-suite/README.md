@@ -1,6 +1,6 @@
 # 应用套件设计
 
-当前套件包含 Music、Video、Browser、Reader、Emulator 与 Agent。
+当前套件包含 Music、Video、Photo、Browser、Reader、Emulator 与 Agent。
 Terminal 的交互契约单独见[Terminal 指南](../../udeck/terminal.md)。
 这些应用已使用原生 PySide6 / Qt Quick 实现。
 本目录描述现行产品规则，运行入口见[应用说明](../../apps/README.md)。
@@ -28,6 +28,7 @@ Terminal 的交互契约单独见[Terminal 指南](../../udeck/terminal.md)。
 | 应用 | 内容与主路径 | 连续性 |
 | --- | --- | --- |
 | Music | 专辑、曲目、队列、文件夹与播放 | 返回库继续播放，退出确认 |
+| Photo | 缩略图、适屏、缩放与平移 | 返回图库保留焦点，从 Files 打开时返回原目录 |
 | Video | 继续观看、视频库、字幕与章节 | 恢复确认，返回暂停并保存位置 |
 | Browser | 标签、地址、历史、书签与网页 | 各标签保留页面与交互模式 |
 | Reader | 书库、PDF 与重排文档 | 保存逻辑位置，布局改变保持锚点 |

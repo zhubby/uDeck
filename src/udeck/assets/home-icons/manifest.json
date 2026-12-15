@@ -14,6 +14,13 @@
   "licenseSha256": "0fb3e11bd57e896c5a512afd64864d28a37de45d19835016c87ca1ad19ead969",
   "transformation": "Replace currentColor with #e8cc9f; preserve original SVG geometry, viewBox, strokes and proportions. Render over the existing theme artwork backgrounds.",
   "files": {
+    "image-fill.svg": {
+      "homeKind": "photo",
+      "archivePath": "package/icons/image-fill.svg",
+      "sourceSha256": "2c4bd78b05c0e210b653da72e02cab645a92f4650a485da6cb7f5bd7f71029b1",
+      "sha256": "bc6a9c1ce60090ba1fa74e0b46d3e038c4c47f4a7683cd87d8161add2fecce4d",
+      "bytes": 377
+    },
     "terminal-fill.svg": {
       "homeKind": "terminal",
       "archivePath": "package/icons/terminal-fill.svg",

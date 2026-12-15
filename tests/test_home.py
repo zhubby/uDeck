@@ -22,6 +22,7 @@ HOME_IDS = [
     "io.github.zhubby.uDeck.Browser.desktop",
     "io.github.zhubby.uDeck.Music.desktop",
     "io.github.zhubby.uDeck.Video.desktop",
+    "io.github.zhubby.uDeck.Photo.desktop",
     "io.github.zhubby.uDeck.Reader.desktop",
     "io.github.zhubby.uDeck.Terminal.desktop",
     "settings",
@@ -40,7 +41,7 @@ def controller(tmp_path, monkeypatch):
     shell.close()
 
 
-def test_home_has_eight_fixed_shortcuts_independent_of_favorites_and_recent(controller):
+def test_home_has_nine_fixed_shortcuts_independent_of_favorites_and_recent(controller):
     controller.config.data["favorites"] = ["code.desktop"]
     controller.config.data["recent"] = ["firefox.desktop", "terminal.desktop"]
     controller.applications.reverse()
@@ -49,7 +50,7 @@ def test_home_has_eight_fixed_shortcuts_independent_of_favorites_and_recent(cont
 
     assert [item["id"] for item in state["items"]] == HOME_IDS
     assert [item["name"] for item in state["items"]] == [
-        "Agent", "Emulator", "Browser", "Music", "Video", "Reader", "Terminal", "Settings"
+        "Agent", "Emulator", "Browser", "Music", "Video", "Photo", "Reader", "Terminal", "Settings"
     ]
     assert state["pages"] == ["home", "apps", "windows", "files"]
     assert state["pageNames"] == ["Home", "Apps", "Console", "Files"]
@@ -73,9 +74,9 @@ def test_home_left_right_visits_every_shortcut_without_wrapping(controller):
     for index in range(len(HOME_IDS)):
         assert controller.navigation.index == index
         controller.dispatch("right")
-    assert controller.navigation.index == 7
+    assert controller.navigation.index == SETTINGS_INDEX
     controller.dispatch("down")
-    assert controller.navigation.index == 7
+    assert controller.navigation.index == SETTINGS_INDEX
     for index in reversed(range(len(HOME_IDS))):
         assert controller.navigation.index == index
         controller.dispatch("left")
@@ -179,6 +180,6 @@ def test_language_switch_preserves_home_order_and_focus(controller):
     state = json.loads(controller.snapshotJson)
     assert [item["id"] for item in state["items"]] == HOME_IDS
     assert [item["name"] for item in state["items"]] == [
-        "Agent", "模拟器", "浏览器", "音乐", "视频", "阅读器", "终端", "设置"
+        "Agent", "模拟器", "浏览器", "音乐", "视频", "照片", "阅读器", "终端", "设置"
     ]
     assert controller.navigation.index == 3

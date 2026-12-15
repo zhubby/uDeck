@@ -1,6 +1,6 @@
 # 内置应用
 
-Music、Video、Browser、Reader、Emulator 和 Agent 是独立的 PySide6 / Qt Quick 进程。
+Music、Video、Photo、Browser、Reader、Emulator 和 Agent 是独立的 PySide6 / Qt Quick 进程。
 Terminal 使用独立的原生终端入口，见 [Terminal 指南](../udeck/terminal.md)。
 完整套件由一个 arm64 `udeck` 包分发，版本来自 `udeck.__version__`。
 
@@ -23,6 +23,18 @@ L/R 或 PageUp/PageDown 切换集合；文字输入保留原生编辑行为。
 目录不存在时由用户创建并刷新，不替换已有自定义来源。
 来源记录目录身份，后台扫描带代次；失效来源不能继续读取。
 Emulator 使用独立 ROM 根目录和 Libretro 列表，见[模拟器指南](emulator.md)。
+
+## Photo
+
+从首页打开「照片」或运行 `udeck-app photo`。首次使用时递归扫描 `~/Pictures`。
+按 Y/F3 添加文件夹、重新连接、刷新或取消扫描。每个来源最多索引 20,000 张。
+图库按相对路径自然排序。L/R 切换来源，A 打开当前照片。
+支持 JPG、JPEG、PNG、WebP 和 BMP。按照片方向显示，多帧文件仅显示首帧。
+
+大图中按 A 放大，X 缩小，方向键平移。适屏时左右键切图。
+L/R 在任何倍率下都能切图。B 回到最后查看的照片。
+轨迹球支持点击缩略图和翻页按钮、滚轮缩放、按住拖动。
+从 Files 打开只浏览同目录图片。B 返回 Files。原图始终只读。
 
 ## Agent
 

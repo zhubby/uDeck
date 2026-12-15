@@ -64,7 +64,7 @@ def run():
         assert screen is not None and strip is not None and navigation is not None
         tabs = [item for item in navigation.childItems() if item.objectName().startswith("mainTab-")]
         assert len(tabs) == 4
-        assert strip.property("count") == 8
+        assert strip.property("count") == 9
         first = visual_item("homeTile-0")
         second = visual_item("homeTile-1")
         assert first is not None and second is not None
@@ -95,7 +95,7 @@ def run():
 
         def fully_visible():
             visible = []
-            for index in range(8):
+            for index in range(9):
                 tile = visual_item("homeTile-" + str(index))
                 if tile is None:
                     continue
@@ -117,11 +117,14 @@ def run():
                 assert tile is not None
                 position = tile.mapToItem(strip, QPointF(0, 0))
                 assert position.x() >= 0 and position.x() + tile.width() <= strip.width()
-        for index in range(1, 7):
+        for index in range(1, 8):
             key(Qt.Key.Key_Right)
             assert controller.navigation.index == index
             selected_visible()
             if index == 5:
+                assert visual_item("homeIcon-photo").property("source").toString().endswith("image-fill.svg")
+                capture("home-photo")
+            if index == 6:
                 capture("home-reader")
             if index == 2:
                 icon = visual_item("homeIcon-browser")
@@ -132,27 +135,27 @@ def run():
                 assert status == 1
                 assert icon.property("source").toString().endswith("globe2.svg")
                 capture("home-browser")
-        assert controller.navigation.index == 6
+        assert controller.navigation.index == 7
         assert strip.property("contentX") > 0
         if options.width >= 1280:
-            assert fully_visible() == list(range(1, 7))
+            assert fully_visible() == list(range(2, 8))
         assert visual_item("homeIcon-terminal") is not None
         capture("home-terminal")
         key(Qt.Key.Key_Right)
-        assert controller.navigation.index == 7
+        assert controller.navigation.index == 8
         selected_visible()
         assert visual_item("homeIcon-settings") is not None
         if options.width >= 1280:
-            assert fully_visible() == list(range(2, 8))
+            assert fully_visible() == list(range(3, 9))
         capture("home-settings")
         # Scrolling back must recover the original six visible cards.
-        for index in reversed(range(7)):
+        for index in reversed(range(8)):
             key(Qt.Key.Key_Left)
             assert controller.navigation.index == index
             selected_visible()
         if options.width >= 1280:
             assert fully_visible() == list(range(6))
-        for _ in range(7):
+        for _ in range(8):
             key(Qt.Key.Key_Right)
         key(Qt.Key.Key_Up)
         assert controller.navigation.zone == "tabs"
@@ -161,19 +164,19 @@ def run():
             assert controller.navigation.page == page
         controller.dispatch("home")
         QTest.qWait(40)
-        assert controller.navigation.index == 7
+        assert controller.navigation.index == 8
         key(Qt.Key.Key_Return)
         assert controller.navigation.page == "settings"
         assert json.loads(controller.snapshotJson)["activeTab"] == "home"
         capture("settings")
         key(Qt.Key.Key_Escape)
-        assert controller.navigation.page == "home" and controller.navigation.index == 7
+        assert controller.navigation.page == "home" and controller.navigation.index == 8
         selected_visible()
         key(Qt.Key.Key_F1)
         assert controller.modal.get("source") == "quick-settings"
         capture("quick-settings")
         key(Qt.Key.Key_Escape)
-        assert controller.navigation.page == "home" and controller.navigation.index == 7
+        assert controller.navigation.page == "home" and controller.navigation.index == 8
         assert not controller.backend.actions
         assert not errors, errors
         print(json.dumps({"tabCount": len(tabs), "shortcutCount": strip.property("count"),

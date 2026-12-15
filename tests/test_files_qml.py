@@ -22,6 +22,7 @@ def run_probe(tmp_path, language, theme, size, preview_url=""):
     assert report["qmlErrors"] == []
     assert report["selectionCount"] == 1
     assert (tmp_path / "files.png").stat().st_size > 10000
+    assert (tmp_path / "preview-image.png").stat().st_size > 10000
 
 
 @pytest.mark.parametrize("language", ["en", "zh_CN"])

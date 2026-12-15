@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖文件操作、内置格式表、应用身份与桌面启动链。
-[OUTPUT]: 提供文件浏览、音乐视频文档关联、预览与后台任务编排。
+[OUTPUT]: 提供文件浏览、影音照片和文档关联、预览与后台任务编排。
 [POS]: 桌面文件交互边界；文件确认不调用系统文件关联。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -615,7 +615,7 @@ class FileControls:
         if item.get("directory") or item.get("trash") or item.get("symlink") or Path(item["path"]).is_symlink():
             return None
         suffix = Path(item["name"]).suffix.lower()
-        app = next((app for app in ("music", "video", "reader") if suffix in EXTENSIONS[app]), None)
+        app = next((app for app in ("music", "video", "reader", "photo") if suffix in EXTENSIONS[app]), None)
         if not app:
             return None
         return next(shortcut for shortcut in home_shortcuts(self.applications)

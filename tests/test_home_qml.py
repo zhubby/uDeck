@@ -20,7 +20,8 @@ def test_home_shortcuts_render_and_receive_real_keyboard_navigation(tmp_path, wi
     report = json.loads(result.stdout.strip().splitlines()[-1])
     assert report["qmlErrors"] == []
     assert report["tabCount"] == 4
-    assert report["shortcutCount"] == 8
+    assert report["shortcutCount"] == 9
     assert report["focusRestored"]
-    assert len(report["captures"]) == 7
+    assert len(report["captures"]) == 8
+    assert "home-photo" in report["captures"]
     assert all((tmp_path / (name + ".png")).stat().st_size > 10000 for name in report["captures"])
