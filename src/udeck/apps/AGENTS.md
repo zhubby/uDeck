@@ -12,6 +12,7 @@ browser/: 浏览器控制器与网页导航。见该目录 AGENTS.md。
 emulator/: 游戏库、RetroArch 进程协议与存档。见该目录 AGENTS.md。
 media/: 音乐与视频共用播放引擎。见该目录 AGENTS.md。
 music/: 专辑、封面、歌词与播放队列。
+photo/: 只读照片库与临时浏览。见该目录 AGENTS.md。
 reader/: 文档解析、分页与阅读窗口。见该目录 AGENTS.md。
 video/: 视频库、字幕与播放指针观测。见该目录 AGENTS.md。
 

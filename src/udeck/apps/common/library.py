@@ -21,12 +21,13 @@ from udeck.i18n import Msg, error_text, tr
 from .media_cover import generate_media_cover, media_cover_dir
 
 EXTENSIONS = {
+    "photo": {".jpg", ".jpeg", ".png", ".webp", ".bmp"},
     "music": {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".aac", ".wav", ".aiff"},
     "video": {".mp4", ".mkv", ".webm", ".mov", ".avi", ".m4v", ".ts"},
     "reader": {".txt", ".pdf", ".epub", ".mobi"},
     "emulator": {".gb", ".gbc", ".gba", ".sfc", ".smc", ".nes", ".cue", ".chd", ".pbp"},
 }
-DEFAULT_FOLDERS = {"music": "Music", "video": "Video", "reader": "Books"}
+DEFAULT_FOLDERS = {"music": "Music", "video": "Video", "reader": "Books", "photo": "Pictures"}
 PLATFORMS = {".gb": "GB", ".gbc": "GB", ".gba": "GBA", ".sfc": "SNES",
              ".smc": "SNES", ".nes": "NES", ".cue": "PS1", ".chd": "PS1", ".pbp": "PS1"}
 
