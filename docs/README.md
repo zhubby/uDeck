@@ -26,6 +26,10 @@
 - [品牌标识](design/branding/README.md)：正式 Logo 与主题配色。
 - [动效与响应](motion/README.md)：短过渡、输入连续性和后台负载约束。
 
+## 待实现设计
+
+- [Photo 照片查看器](superpowers/specs/2026-12-15-photo-design.md) 说明图库、手柄浏览和 Files 临时打开行为。
+
 ## 技术与验证
 
 - [架构](udeck/architecture.md)：模块、服务、应用路由与数据边界。
