@@ -7,6 +7,7 @@ test_photo_files.py: 照片身份、排序和读取期间替换保护。
 test_photo_library.py: 分批发布、撤销、合并与扫描上限。
 test_photo_decode.py: 真实照片解码、方向与内存保护。
 test_photo_images.py: 预取淘汰、临时缓存与快速切图回归。
+test_photo_controller.py: 手柄导航、缩放和返回焦点。
 
 apps_motion_continuity_probe.py: 连续切页、编码封面 URL、身份与标题重选探针。
 test_apps_motion_continuity.py: 共享应用动效的正常与减少动画回归入口。
