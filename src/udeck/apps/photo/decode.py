@@ -40,7 +40,7 @@ def _target(reader, size, box, crop, budget, transform):
         target = QSize(max(1, target.width() // 2), max(1, target.height() // 2))
 
 
-def decode(item, box, *, crop, budget):
+def decode(item, box, *, crop, budget, cache=None, cancelled=lambda: False):
     with open_verified(item) as stream:
         device = QFile()
         if not device.open(stream.fileno(), QIODevice.OpenModeFlag.ReadOnly):
@@ -63,6 +63,13 @@ def decode(item, box, *, crop, budget):
             swap = bool(transform & QImageIOHandler.Transformation.TransformationRotate90.value)
             size = raw.transposed() if swap else raw
             target = _target(reader, size, box, crop, budget, transform)
+            if crop and cache:
+                path = cache.path(item, transform, target)
+                cached = cache.load(path, target)
+                if not cached.isNull():
+                    return Frame(cached, size, transform)
+            if cancelled():
+                raise InterruptedError
             reader.setAutoTransform(True)
             reader.setScaledSize(target.transposed() if swap else target)
             image = reader.read()
@@ -70,6 +77,8 @@ def decode(item, box, *, crop, budget):
                 raise ValueError("corrupt")
             if image.sizeInBytes() > budget:
                 raise ValueError("too_large")
-            return Frame(image, size, transform)
         finally:
             device.close()
+    if crop and cache and not cancelled():
+        cache.store(path, image, cancelled)
+    return Frame(image, size, transform)

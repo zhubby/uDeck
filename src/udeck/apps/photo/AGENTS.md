@@ -5,5 +5,7 @@ __init__.py: 只读照片应用的包入口。
 files.py: 校验本地来源与文件版本，按相对路径自然排序。
 library.py: 批量发布可见行，来源扫描成功后替换索引。
 decode.py: 按格式、方向和内存预算读取首帧。
+cache.py: 限制像素内存与磁盘占用，优先释放预取图。
+images.py: 调度视口内与相邻图像，按请求版本向 QML 发布。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md
