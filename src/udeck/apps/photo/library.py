@@ -162,6 +162,13 @@ class PhotoLibrary(Library):
             if source.id in self.unavailable or (source_id and source.id != source_id):
                 continue
             saved = groups.get(source.id, [])
-            for row in saved or self.batches.get(source.id, []):
+            batch = self.batches.get(source.id, [])
+            if saved and batch:
+                merged = {r["path"]: r for r in saved}
+                merged.update((r["path"], r) for r in batch)
+                rows = ordered(merged.values())[:LIMIT]
+            else:
+                rows = batch or saved
+            for row in rows:
                 paths.setdefault(row["path"], row)
         return list(paths.values())

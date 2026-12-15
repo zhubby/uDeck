@@ -65,7 +65,7 @@ def decode(item, box, *, crop, budget, cache=None, cancelled=lambda: False):
             target = _target(reader, size, box, crop, budget, transform)
             if crop and cache:
                 path = cache.path(item, transform, target)
-                cached = cache.load(path, target)
+                cached = cache.load(path, target, budget)
                 if not cached.isNull():
                     return Frame(cached, size, transform)
             if cancelled():

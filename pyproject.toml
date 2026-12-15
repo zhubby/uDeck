@@ -54,6 +54,7 @@ udeck = ["qml/*.qml", "locales/*.json", "fonts/*.ttf", "fonts/*.txt", "fonts/*.j
 "udeck.apps.reader" = ["qml/*.qml", "web/*", "web/foliate/*"]
 "udeck.apps.emulator" = ["qml/*.qml", "resources/*.json", "resources/platform-icons/*"]
 "udeck.apps.agent" = ["qml/*.qml", "qml/icons/*"]
+"udeck.apps.photo" = ["qml/*.qml"]
 "udeck.network_files" = ["web/*"]
 
 [tool.uv]

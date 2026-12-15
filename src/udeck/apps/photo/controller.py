@@ -125,7 +125,7 @@ class PhotoController(AppController):
         self.store.data["positions"][key] = self.scroll_y
 
     def persist(self):
-        if not self._started and not self.library.sources:
+        if not self._started:
             return
         self._save_focus()
         self.store.save()
@@ -148,6 +148,12 @@ class PhotoController(AppController):
         return [dict(r, cover="", photoError="") for r in rows]
 
     def _reconcile_rows(self, rows):
+        for row in rows:
+            index = self._card_model.by_id.get(row["id"])
+            if index is not None:
+                previous = self._card_model.entries[index]
+                if previous["version"] == row["version"]:
+                    row["cover"] = previous["cover"]
         if self._wanted and any(r["id"] == self._wanted for r in rows):
             self.selected = self._wanted
             self._wanted = ""
@@ -171,7 +177,10 @@ class PhotoController(AppController):
         self._warnings = [tr(Msg.PHOTO_LIMIT, source=Path(s.path).name, limit=LIMIT)
                           for s in self.library.sources if s.id in limited]
         self._row_revision += 1
+        old_range = self._range
         self._view_rows()
+        if self.page == "library" and old_range:
+            self.gridRange(*old_range[:4], self.scroll_y)
         if self.page == "viewer" and not self.external:
             if not self.selected:
                 self._leave_viewer()
@@ -295,6 +304,9 @@ class PhotoController(AppController):
         self.error = ""
         if self.page == "viewer":
             self.viewer_action(action)
+        elif action == "accept" and not self._rows:
+            self.prompt(tr(Msg.FOLDER_PATH), self.library.add, str(Path.home()),
+                        tr(Msg.FILES_STAY_IN_THEIR_ORIGINAL_LOCATION))
         elif action == "quick-settings":
             self.sources_menu()
         elif action != "context":

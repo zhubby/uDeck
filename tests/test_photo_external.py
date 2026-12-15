@@ -110,3 +110,15 @@ def test_siblings_failure_keeps_target(qt_application, external, tmp_path, monke
     control.open_files([str(tmp_path / "2.PNG")])
     wait_for(qt_application, lambda: c.notice and c.photoView["url"])
     assert c.photoView["total"] == 1 and not c.photoView["canNext"]
+
+
+def test_cold_temporary_open_preserves_unset_focus(tmp_path, external):
+    c, control = external
+    from udeck.apps.photo.files import photo_item, photo_source
+
+    src = photo_source(tmp_path)
+    c.library.sources = [src]
+    c.library.items = [photo_item(src, tmp_path / "10.png")]
+    control.open_files([str(tmp_path / "2.PNG")])
+    c.close()
+    assert not c.store.data["focus"]

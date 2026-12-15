@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /*
 [INPUT]: 依赖应用控制器、增量库模型、系统状态和共享短过渡。
-[OUTPUT]: 提供共用顶栏、内容卡片、自适应游戏信息和私密输入菜单。
+[OUTPUT]: 提供共用顶栏、图库挂载点、内容卡片和私密输入菜单。
 [POS]: 独立应用的窗口外壳，媒体和会话视图由各应用加载。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 */
@@ -20,7 +20,7 @@ Window {
     visibility: presentationReady ? (windowed ? Window.Windowed : Window.FullScreen) : Window.Hidden
     color: window.colors.background
     title: state.app === "agent" ? appName : "uDeck " + appName
-    readonly property string appName: window.tr(({music: msg.MUSIC, video: msg.VIDEO, browser: msg.BROWSER,
+    readonly property string appName: window.tr(({music: msg.MUSIC, video: msg.VIDEO, photo: msg.PHOTO, browser: msg.BROWSER,
                                                  reader: msg.READER, emulator: msg.EMULATOR, agent: msg.UDECK_AGENT})[state.app])
     property var state: JSON.parse(controller.viewSnapshotJson)
     property alias colors: themeColors
@@ -61,6 +61,8 @@ Window {
     property bool videoFull: state.app === "video" && state.page === "player"
     readonly property bool musicPlayer: state.app === "music" && state.page === "player"
     readonly property bool isAgent: state.app === "agent"
+    readonly property bool isPhoto: state.app === "photo"
+    readonly property bool photoViewer: isPhoto && state.page === "viewer"
     property color ink: window.colors.text
     property color muted: window.colors.muted
     property color accent: window.colors.accent
@@ -94,8 +96,8 @@ Window {
     }
     function ensureSurface() {
         // Bind the video sink before playback can start.
-        if (surface.source.toString() === "" && (state.app === "browser" || state.app === "video" || ["library", "album"].indexOf(state.page) < 0))
-            surface.setSource("../../" + state.app + "/qml/" + ({music:"Music", video:"Video", browser:"Browser", reader:"Reader", emulator:"Emulator", agent:"Agent"})[state.app] + "Surface.qml", {host: window, colors: window.colors})
+        if (surface.source.toString() === "" && (isPhoto || state.app === "browser" || state.app === "video" || ["library", "album"].indexOf(state.page) < 0))
+            surface.setSource("../../" + state.app + "/qml/" + ({music:"Music", video:"Video", photo:"Photo", browser:"Browser", reader:"Reader", emulator:"Emulator", agent:"Agent"})[state.app] + "Surface.qml", {host: window, colors: window.colors})
     }
     function focusInput() {
         if (state.menu.input) {
@@ -158,14 +160,20 @@ Window {
             bluetoothLabel: window.tr(msg.BLUETOOTH) + " · " + window.tr(msg.ENABLED)
         }
         Rectangle {
-            visible: !window.isAgent && !window.videoFull && !window.musicPlayer
+            visible: !window.isAgent && !window.photoViewer && !window.videoFull && !window.musicPlayer
                      && window.state.page !== "document" && window.state.page !== "game-running"
             Layout.fillWidth: true; Layout.preferredHeight: 54
             color: window.colors.footer
+            Text {
+                visible: window.isPhoto
+                anchors.right: parent.right; anchors.rightMargin: 32; anchors.verticalCenter: parent.verticalCenter
+                text: window.isPhoto ? String(window.state.count) : ""
+                color: window.muted; font.family: window.fontFamily; font.pixelSize: 21
+            }
             ListView {
                 id: tabbar
                 objectName: "appTabs"
-                anchors.fill: parent; anchors.leftMargin: 28; anchors.rightMargin: 28
+                anchors.fill: parent; anchors.leftMargin: 28; anchors.rightMargin: window.isPhoto ? 120 : 28
                 orientation: ListView.Horizontal; clip: true; spacing: 14
                 model: window.tabModel; currentIndex: window.state.tab
                 highlightFollowsCurrentItem: false
@@ -189,7 +197,7 @@ Window {
             Layout.fillWidth: true; Layout.fillHeight: true; clip: true
             RowLayout {
                 anchors.fill: parent; anchors.margins: 28; spacing: 28
-                visible: ["library","album"].indexOf(window.state.page)>=0 && window.state.app!=="browser"
+                visible: !window.isPhoto && ["library","album"].indexOf(window.state.page)>=0 && window.state.app!=="browser"
                 ColumnLayout {
                     Layout.fillWidth: true; Layout.fillHeight: true; spacing: 14
                     Text { font.family: window.fontFamily; Layout.fillWidth: true; text: window.state.app === "emulator" ? (window.state.platformTitle || window.state.tabs[window.state.tab]) + (window.state.filter ? " · " + window.state.filter : "") : window.state.folder || window.state.filter || window.state.tabs[window.state.tab] || ""; color: window.ink; font.pixelSize: 30; elide: Text.ElideMiddle }
@@ -204,10 +212,10 @@ Window {
                         FontMetrics { id: cardSubtitleMetrics; font.family: window.fontFamily; font.pixelSize: 17 }
                         cellWidth: Math.floor(width/columns)
                         cellHeight: listMode ? 78 : window.state.platformsView ? 208 : window.state.app==="reader" ? 190 : 238
-                        model: controller.cardModel
+                        model: window.isPhoto ? null : controller.cardModel
                         currentIndex: controller.selectedIndex
                         highlightFollowsCurrentItem: false
-                        onColumnsChanged: controller.setColumns(columns)
+                        onColumnsChanged: if (!window.isPhoto) controller.setColumns(columns)
                         ScrollBar.vertical: ScrollBar { palette: window.colors.controls; }
                         Shared.FocusFrame {
                             objectName: "appCardFocus"; parent: cards.contentItem
@@ -385,13 +393,13 @@ Window {
                 objectName: "appSurface"
                 asynchronous: window.state.app !== "browser" && window.state.app !== "video"
                 onLoaded: Qt.callLater(window.focusInput)
-                visible: ["library","album"].indexOf(window.state.page)<0
+                visible: window.isPhoto || ["library","album"].indexOf(window.state.page)<0
             }
         }
         Rectangle {
             id: footer
             objectName: "appFooter"
-            readonly property bool compactHints: window.isAgent && window.width < 1050
+            readonly property bool compactHints: (window.isAgent || window.isPhoto) && window.width < 1050
             Layout.fillWidth: true; Layout.preferredHeight: 62
             visible: !window.videoFull
             color: window.colors.footer
@@ -399,7 +407,7 @@ Window {
                 anchors.fill: parent; anchors.leftMargin: 28; anchors.rightMargin: 28
                 spacing: footer.compactHints ? 14 : 24
                 Repeater {
-                    model: window.isAgent ? (surface.item ? surface.item.footerHints : []) : [
+                    model: window.isAgent || window.isPhoto ? (surface.item ? surface.item.footerHints : []) : [
                         [["gamecube_button_color_a"], window.musicPlayer ? msg.CONFIRM : msg.OPEN],
                         [["gamecube_button_color_b"], msg.BACK, window.musicPlayer ? "back" : ""],
                         [["gamecube_button_x"], msg.ACTIONS], [["gamecube_button_y"], msg.SETTINGS, "quick-settings"]
@@ -412,7 +420,7 @@ Window {
                         property string action: modelData[2] || ""
                         objectName: musicBack ? "musicPlayerBack" : action === "quick-settings" ? "appFooterSettings" : ""
                         Accessible.role: actionable ? Accessible.Button : Accessible.StaticText
-                        Accessible.onPressAction: if (actionable) controller.dispatch(action)
+                        Accessible.onPressAction: if (enabled && actionable) controller.dispatch(action)
                         keys: modelData[0]; label: window.tr(modelData[1])
                         fontFamily: window.fontFamily
                         textColor: musicBack && backHover.hovered ? window.ink : window.muted
@@ -433,7 +441,7 @@ Window {
                 }
                 Item { Layout.fillWidth: true }
                 Shared.InputPrompt {
-                    visible: !window.isAgent
+                    visible: !window.isAgent && !window.isPhoto
                     keys: ["gamecube_trigger_l", "/", "gamecube_trigger_r"]
                     label: window.tr(window.musicPlayer ? msg.CHANGE_TRACK
                                      : window.state.page === "document" ? msg.PAGES : msg.TABS)
@@ -446,7 +454,7 @@ Window {
         objectName: "appToast"
         colors: window.colors; fontFamily: window.fontFamily
         reducedMotion: controller.reducedMotion
-        message: window.state.error||window.state.saveError||window.state.notice||(window.state.sourceErrors||[]).join("\n")
+        message: window.state.error||window.state.saveError||window.state.notice||(window.state.sourceErrors||[]).concat(window.state.photoWarnings||[]).join("\n")
         anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 76
         maximumWidth: Math.min(parent.width-60,1000); fontSize: 20; z: 5
         surfaceColor: window.state.error?window.colors.errorSurface:window.colors.toast

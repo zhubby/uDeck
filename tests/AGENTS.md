@@ -9,6 +9,7 @@ test_photo_decode.py: 真实照片解码、方向与内存保护。
 test_photo_images.py: 预取淘汰、临时缓存与快速切图回归。
 test_photo_controller.py: 手柄导航、缩放和返回焦点。
 test_photo_external.py: Files 临时打开、请求替换、断开与状态隔离。
+test_photo_qml.py: 双尺寸、语言和主题的 Photo 窗口回归。
 
 apps_motion_continuity_probe.py: 连续切页、编码封面 URL、身份与标题重选探针。
 test_apps_motion_continuity.py: 共享应用动效的正常与减少动画回归入口。

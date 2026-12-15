@@ -8,6 +8,7 @@ import pytest
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QImage
 
+from udeck.apps.photo.cache import ThumbnailCache
 from udeck.apps.photo.decode import decode
 from udeck.apps.photo.files import photo_item, photo_source
 
@@ -49,3 +50,14 @@ def test_bad_images(tmp_path):
             path.write_bytes(b"broken")
         with pytest.raises(ValueError, match=reason):
             decode(photo_item(photo_source(tmp_path), path), QSize(20, 20), crop=True, budget=100)
+
+
+def test_cache_depth_obeys_budget(tmp_path):
+    size = QSize(10, 10)
+    path = tmp_path / "small.png"
+    assert QImage(size, QImage.Format.Format_RGB32).save(str(path))
+    row = photo_item(photo_source(tmp_path), path)
+    cache = ThumbnailCache(tmp_path, 1 << 20)
+    assert QImage(size, QImage.Format.Format_RGBA64).save(str(cache.path(row, 0, size)))
+    frame = decode(row, size, crop=True, budget=400, cache=cache)
+    assert frame.image.sizeInBytes() <= 400

@@ -64,3 +64,16 @@ def test_overlap(tmp_path):
     lib.items = [photo_item(s, path) for s in lib.sources]
     assert lib.visible_rows() == lib.items[:1]
     assert lib.visible_rows(lib.sources[1].id) == lib.items[1:]
+
+
+def test_new_batch_visible_with_warm_index(tmp_path):
+    lib = library.PhotoLibrary(AppState("photo", tmp_path))
+    src = photo_source(tmp_path)
+    lib.sources = [src]
+    for name in ("2.png", "10.png"):
+        (tmp_path / name).touch()
+    lib.items = [photo_item(src, tmp_path / "10.png")]
+    lib.batches[src.id] = [photo_item(src, tmp_path / "2.png")]
+    assert [row["title"] for row in lib.visible_rows()] == ["2", "10"]
+    lib.cancel_scan()
+    assert lib.visible_rows() == lib.items

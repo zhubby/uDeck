@@ -7,6 +7,8 @@
   "photo_zoom_out": "Zoom out",
   "photo_prev": "Previous",
   "photo_next": "Next",
+  "photo_prev_tab": "Previous tab",
+  "photo_next_tab": "Next tab",
   "photo_empty": "No photos here yet",
   "photo_missing": "Pictures folder not found",
   "photo_limit": "{source} · Showing the first {limit} photos",

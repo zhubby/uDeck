@@ -58,6 +58,10 @@ def present_after_input_handoff(bus, app_id, parent, present, *, prepare=None):
 
 
 def make_controller(app, directory=None, language_path=None):
+    if app == "photo":
+        from udeck.apps.photo.controller import PhotoController
+
+        return PhotoController(directory, language_path)
     if app == "agent":
         from udeck.apps.agent.controller import AgentController
 
@@ -315,6 +319,11 @@ def main(argv=None, *, options=None, trace=None):
         controller.language = options.language
     engine = QQmlApplicationEngine()
     engine.addImageProvider("desktop", IconProvider())
+    if options.app == "photo":
+        from udeck.apps.photo.images import PhotoProvider
+
+        controller.library.first_batch = 12 if options.width < 1100 else 15
+        engine.addImageProvider("photo", PhotoProvider(controller.images))
     if options.app in ("music", "video"):
         from udeck.apps.media.engine import FrameImages
 
@@ -345,6 +354,9 @@ def main(argv=None, *, options=None, trace=None):
     window.setWidth(max(800, options.width))
     window.setHeight(max(500, options.height))
     controller.window = window
+    if options.app == "photo":
+        window.activeChanged.connect(lambda: controller.foreground(window.isActive()))
+        controller.foreground(window.isActive())
     system_status = None
     if not options.isolated and bus.isConnected():
         from ..system_status import SystemStatus

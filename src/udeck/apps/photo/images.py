@@ -92,7 +92,7 @@ class PhotoImages(QObject):
         self.queue = []
         for key, req in self.requests.items():
             entry = self.published.get(key)
-            if entry and not self.frames.get(entry[0]).isNull():
+            if entry and not self.frames.get(entry[0], promote=not req.prefetch).isNull():
                 if not req.prefetch:
                     self._publish(req, *entry[:2])
             elif not self.job or self.job.cancel.is_set() or self.job.request.key != key:
@@ -160,6 +160,8 @@ class PhotoImages(QObject):
         self.clear()
         self.pool.waitForDone()
         self.job = None
+        self.published.clear()
+        self.frames.clear()
 
 
 class PhotoProvider(QQuickImageProvider):

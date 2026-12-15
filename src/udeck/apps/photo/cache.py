@@ -26,12 +26,19 @@ class FrameCache:
             if key in self.entries:
                 self.bytes_used -= self.entries.pop(key)[0].sizeInBytes()
 
-    def get(self, key):
+    def get(self, key, *, promote=False):
         with self.lock:
             if key not in self.entries:
                 return QImage()
             self.entries.move_to_end(key)
+            if promote:
+                self.entries[key] = (self.entries[key][0], False)
             return QImage(self.entries[key][0])
+
+    def clear(self):
+        with self.lock:
+            self.entries.clear()
+            self.bytes_used = 0
 
     def put(self, key, image, *, prefetch):
         with self.lock:
@@ -67,7 +74,7 @@ class ThumbnailCache:
             self.sizes.pop(path)
             self.total -= size
 
-    def load(self, path, target):
+    def load(self, path, target, budget):
         try:
             if self.sizes is None:
                 files = [(p.stat().st_mtime_ns, p, p.stat().st_size) for p in self.root.glob("*.png")
@@ -78,9 +85,9 @@ class ThumbnailCache:
             if path in self.sizes and not path.is_symlink():
                 reader = QImageReader(str(path), b"png")
                 reader.setAutoDetectImageFormat(False)
-                if reader.size() == target:
+                if reader.size() == target and target.width() * target.height() * 8 <= budget:
                     image = reader.read()
-                    if not image.isNull():
+                    if not image.isNull() and image.sizeInBytes() <= budget:
                         self.sizes.move_to_end(path)
                         os.utime(path, follow_symlinks=False)
                         return image

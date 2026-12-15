@@ -19,6 +19,8 @@ class Msg(StrEnum):
     PHOTO_ZOOM_OUT = "photo_zoom_out"
     PHOTO_PREV = "photo_prev"
     PHOTO_NEXT = "photo_next"
+    PHOTO_PREV_TAB = "photo_prev_tab"
+    PHOTO_NEXT_TAB = "photo_next_tab"
     PHOTO_EMPTY = "photo_empty"
     PHOTO_MISSING = "photo_missing"
     PHOTO_LIMIT = "photo_limit"

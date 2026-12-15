@@ -10,5 +10,6 @@ images.py: 调度视口内与相邻图像，按请求版本向 QML 发布。
 controller.py: 分派按键，协调来源焦点、临时浏览与查看位置。
 external.py: 校验 Files 请求，异步枚举同级图片并请求桌面返回。
 view.py: 按视口和校正后的原图尺寸约束缩放平移。
+qml/: 挂载图库、查看器与随场景切换的按键提示。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

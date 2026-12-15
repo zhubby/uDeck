@@ -44,3 +44,13 @@ def test_temporary_and_superseded(qt_application, tmp_path, monkeypatch):
         assert not (tmp_path / "cache/udeck/photo").exists()
     finally:
         images.close()
+    assert not images.published and not images.frames.bytes_used
+
+
+def test_promote_prefetched_frame():
+    cache = FrameCache(limit=400)
+    image = QImage(10, 10, QImage.Format.Format_RGB32)
+    cache.put("first", image, prefetch=True)
+    cache.get("first", promote=True)
+    assert not cache.put("second", image, prefetch=True)
+    assert not cache.get("first").isNull()
