@@ -4,6 +4,8 @@
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
 
+import time
+
 import pytest
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QImage
@@ -102,3 +104,17 @@ def test_vertical_pan_and_menu(gallery):
     assert c.view.x == 0 and c.view.y == 25
     c.dispatch("context")
     assert c.view.y == 0 and not c.photoView["canZoomOut"]
+
+
+def test_eviction_clears_only_the_expired_thumbnail(qt_application, gallery):
+    c = gallery
+    c.images.frames.limit = 160 * 80 * 4
+    c.images.foreground(False)
+    for index in (0, 1, 0):
+        c.gridRange(index, index, 160, 80, 0)
+        deadline = time.monotonic() + 3
+        while c.images.job and time.monotonic() < deadline:
+            qt_application.processEvents()
+            time.sleep(.005)
+        assert c.cardModel.entries[index]["cover"]
+        assert not c.cardModel.entries[1-index]["cover"]

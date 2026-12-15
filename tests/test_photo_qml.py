@@ -68,6 +68,7 @@ def test_photo_window(qt_application, tmp_path, monkeypatch, width, height, lang
         wait_until(lambda: window.findChild(QQuickItem, "photoGrid") and len(c.library.items) == 18)
         grid = window.findChild(QQuickItem, "photoGrid")
         tabs = window.findChild(QQuickItem, "appTabs")
+        wait_until(lambda: grid.width() > 0 and grid.height() > 0)
         assert tabs.isVisible() and grid.property("columns") == c.columns == (5 if width == 1280 else 4)
         wait_until(lambda: all(r["cover"] for r in c.cardModel.entries[:c.columns * 3]))
         c._library_changed()

@@ -1,5 +1,5 @@
 """[INPUT]: 读取视口、照片版本、解码器和双层缓存。
-[OUTPUT]: 按优先级提交任务并向 Qt 发布有版本的图像地址。
+[OUTPUT]: 按优先级提交任务，发布图像地址并通知缩略图失效。
 [POS]: 后台线程只读文件，主线程独占需求列表与发布状态。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -54,6 +54,7 @@ class DecodeJob(QRunnable):
 
 class PhotoImages(QObject):
     ready = Signal(str, str, object, str)
+    expired = Signal(str, str)
     finished = Signal(object, object, str)
 
     def __init__(self, parent=None):
@@ -125,11 +126,18 @@ class PhotoImages(QObject):
             if frame:
                 self.serial += 1
                 token = str(self.serial)
-                if self.frames.put(token, frame.image, prefetch=req.prefetch):
-                    self.published = {k: v for k, v in self.published.items() if v[0] in self.frames.entries}
+                stored = self.frames.put(token, frame.image, prefetch=req.prefetch)
+                for key, (old_token, _, _) in list(self.published.items()):
+                    if old_token not in self.frames.entries:
+                        del self.published[key]
+                        if key[4]:
+                            self.expired.emit(key[0], "image://photo/" + old_token)
+                if stored:
                     self.published[req.key] = token, frame.oriented, req.row["sourceId"]
                     if not req.prefetch:
                         self._publish(req, token, frame.oriented)
+                elif not req.prefetch:
+                    self.ready.emit(req.row["id"], "", QSize(), "too_large")
             elif not req.prefetch:
                 self.ready.emit(req.row["id"], "", QSize(), error)
         self._start()

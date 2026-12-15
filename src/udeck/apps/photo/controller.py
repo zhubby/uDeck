@@ -31,6 +31,7 @@ class PhotoController(AppController):
         self.view = View()
         self.images = PhotoImages(self)
         self.images.ready.connect(self._ready)
+        self.images.expired.connect(self._expire_thumbnail)
         self._restore_focus()
         self._range = None
         self._warnings = []
@@ -242,6 +243,15 @@ class PhotoController(AppController):
                 v.pan()
                 self.photoViewChanged.emit()
             return
+        self._set_thumbnail(identifier, url, error)
+
+    @Slot(str, str)
+    def _expire_thumbnail(self, identifier, url):
+        index = self._card_model.by_id.get(identifier)
+        if index is not None and self._card_model.entries[index]["cover"] == url:
+            self._set_thumbnail(identifier, "", "")
+
+    def _set_thumbnail(self, identifier, url, error):
         model = self._card_model
         index = model.by_id.get(identifier)
         if index is not None:

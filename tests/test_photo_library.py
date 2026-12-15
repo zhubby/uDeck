@@ -77,3 +77,15 @@ def test_new_batch_visible_with_warm_index(tmp_path):
     assert [row["title"] for row in lib.visible_rows()] == ["2", "10"]
     lib.cancel_scan()
     assert lib.visible_rows() == lib.items
+
+
+def test_unchanged_scan_publishes_only_new_versions(tmp_path):
+    source = photo_source(tmp_path)
+    for n in range(16):
+        (tmp_path / f"{n}.jpg").write_bytes(b"original")
+    old = {r["path"]: r for r in library.candidates(source, lambda: False)}
+    (tmp_path / "9.jpg").write_bytes(b"updated file")
+    batches = []
+    rows, _ = library.scan_photos(source, lambda: False, old, batches.extend, 15)
+    assert len(rows) == 16
+    assert [row["title"] for row in batches] == ["9"]

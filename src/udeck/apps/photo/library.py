@@ -1,5 +1,5 @@
 """[INPUT]: 依赖共享来源、后台扫描任务和照片版本校验。
-[OUTPUT]: 逐批提供可见照片，完成后按来源发布索引。
+[OUTPUT]: 逐批提供新增或变更的照片，完成后按来源发布索引。
 [POS]: 仅持久图库使用，Files 临时目录不写入此处。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -60,8 +60,10 @@ def scan_photos(source, cancelled, cache, emit_batch, first_batch):
             truncated = True
             break
         rows.append(item)
-        batch.append(dict(item))
-        if len(rows) == first_batch or len(batch) == 128:
+        saved = cache.get(item["path"])
+        if not saved or saved["id"] != item["id"] or saved["version"] != item["version"]:
+            batch.append(dict(item))
+        if batch and (len(rows) == first_batch or len(batch) == 128):
             emit_batch(batch)
             batch = []
     if batch:
