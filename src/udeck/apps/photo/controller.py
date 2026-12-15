@@ -6,13 +6,14 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import Property, QSize, Signal, Slot
+from PySide6.QtCore import Property, QSize, QThreadPool, Signal, Slot
 
 from udeck.apps.common.controller import AppController
 from udeck.i18n import Msg, render, tr
 from udeck.sounds import interaction
 from udeck.text_input import composing_action_blocked
 
+from .external import External, activate_files
 from .images import PhotoImages
 from .library import LIMIT, PhotoLibrary
 from .view import LEVELS, View
@@ -33,6 +34,75 @@ class PhotoController(AppController):
         self._restore_focus()
         self._range = None
         self._warnings = []
+        self.external = None
+        self._started = False
+        self._generation = 0
+
+    def start(self):
+        if not self._started:
+            self._started = True
+            super().start()
+
+    def open_external(self, value):
+        request = External(value)
+        self._release_external()
+        self.clear_menus()
+        self.external = request
+        self.notice = self.error = ""
+        self.page = "viewer"
+        self._show(request.target)
+        self.publish()
+        request.result.ready.connect(self._siblings_ready)
+        QThreadPool.globalInstance().start(request)
+
+    @Slot(object, object)
+    def _siblings_ready(self, request, rows):
+        if request is not self.external or self._closed:
+            return
+        if not request.source.available():
+            self.source_lost(request.source.id)
+            return
+        request.pending = False
+        target = request.target
+        index = next((i for i, row in enumerate(rows)
+                      if row["id"] == target["id"] and row["version"] == target["version"]), None)
+        if index is None:
+            self.notice = tr(Msg.PHOTO_SIBLINGS)
+        else:
+            request.rows, request.index = rows, index
+        self._request_view()
+        self.publish()
+
+    def _release_external(self):
+        self._generation += 1
+        if self.external:
+            self.external.cancel.set()
+            self.external = None
+            self.images.clear_temporary()
+
+    def return_to_files(self):
+        self._release_external()
+        self._leave_viewer()
+        self.notice = ""
+        self.publish()
+        generation = self._generation
+
+        def completed(accepted):
+            if not accepted and not self._closed and generation == self._generation:
+                self.start()
+
+        if self.isolated:
+            completed(False)
+        else:
+            activate_files(self, completed)
+
+    def poll(self):
+        language = self.language
+        super().poll()
+        if language != self.language:
+            self.photoViewChanged.emit()
+        if self.external and not self.external.source.available():
+            self.source_lost(self.external.source.id)
 
     def create_library(self, app):
         return PhotoLibrary(self.store, self)
@@ -48,11 +118,15 @@ class PhotoController(AppController):
         self.scroll_y = self.store.data["positions"].get(self._key(), 0.0)
 
     def _save_focus(self):
+        if not self.selected and not self._wanted:
+            return
         key = self._key()
         self.store.data["focus"][key] = self._wanted or self.selected
         self.store.data["positions"][key] = self.scroll_y
 
     def persist(self):
+        if not self._started and not self.library.sources:
+            return
         self._save_focus()
         self.store.save()
 
@@ -98,7 +172,7 @@ class PhotoController(AppController):
                           for s in self.library.sources if s.id in limited]
         self._row_revision += 1
         self._view_rows()
-        if self.page == "viewer":
+        if self.page == "viewer" and not self.external:
             if not self.selected:
                 self._leave_viewer()
             else:
@@ -169,6 +243,8 @@ class PhotoController(AppController):
                 model.dataChanged.emit(cell, cell, [model.entry_role])
 
     def _sequence(self):
+        if self.external:
+            return self.external.rows, self.external.index
         return self._rows, self.selectedIndex
 
     @Property("QVariantMap", notify=photoViewChanged)
@@ -176,7 +252,8 @@ class PhotoController(AppController):
         v = self.view
         rows, index = self._sequence()
         error = render(tr(ERRORS[v.error]), self.language) if v.error else ""
-        return {"url": v.url, "error": error, "number": index + 1, "total": len(rows),
+        total = None if self.external and self.external.pending else len(rows)
+        return {"url": v.url, "error": error, "number": index + 1, "total": total,
                 "zoom": v.zoom, "x": v.x, "y": v.y, "canPrev": index > 0,
                 "canNext": 0 <= index < len(rows) - 1,
                 "canZoomIn": not error and v.level < len(LEVELS) - 1, "canZoomOut": v.level > 0}
@@ -185,7 +262,7 @@ class PhotoController(AppController):
         if self.page == "viewer" and not self._closed:
             rows, index = self._sequence()
             if not self.view.box.isEmpty() and index >= 0:
-                self.images.viewer(rows, index, self.view.box, self.view.zoom)
+                self.images.viewer(rows, index, self.view.box, self.view.zoom, temporary=bool(self.external))
             self.photoViewChanged.emit()
 
     def _show(self, row):
@@ -229,6 +306,8 @@ class PhotoController(AppController):
         v = self.view
         if action == "back":
             self.feedback("back")
+            if self.external:
+                return self.return_to_files()
             self._leave_viewer()
             self.publish()
         elif action in ("accept", "context"):
@@ -247,17 +326,23 @@ class PhotoController(AppController):
             index += -1 if action in ("left", "previous-tab") else 1
             if 0 <= index < len(rows):
                 self.feedback("navigate")
-                self.selected = rows[index]["id"]
+                if self.external:
+                    self.external.index = index
+                else:
+                    self.selected = rows[index]["id"]
                 self._show(rows[index])
                 self.publish()
 
     def source_lost(self, source_id):
         self.images.discard(source_id)
         if self.current and self.current["sourceId"] == source_id:
+            self._release_external()
             self._leave_viewer()
+            self.start()
         super().source_lost(source_id)
         self._request_view()
 
     def close(self):
+        self._release_external()
         self.images.close()
         super().close()

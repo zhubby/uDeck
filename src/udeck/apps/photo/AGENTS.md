@@ -7,7 +7,8 @@ library.py: 批量发布可见行，来源扫描成功后替换索引。
 decode.py: 按格式、方向和内存预算读取首帧。
 cache.py: 限制像素内存与磁盘占用，优先释放预取图。
 images.py: 调度视口内与相邻图像，按请求版本向 QML 发布。
-controller.py: 分派按键，协调来源焦点与查看位置。
+controller.py: 分派按键，协调来源焦点、临时浏览与查看位置。
+external.py: 校验 Files 请求，异步枚举同级图片并请求桌面返回。
 view.py: 按视口和校正后的原图尺寸约束缩放平移。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

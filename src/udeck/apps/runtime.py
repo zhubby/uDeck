@@ -1,6 +1,6 @@
 """
 [INPUT]: 依赖应用控制器、库扫描、共享圆点、Qt Quick 和会话 D-Bus。
-[OUTPUT]: 提供交接显示、指针、共用系统状态诊断与退出请求。
+[OUTPUT]: 提供交接显示、临时看图、指针、系统状态诊断与退出请求。
 [POS]: 应用共用运行层；输入释放和游戏暂停先于前台显示。
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
@@ -119,6 +119,8 @@ class AppControl(QObject):
                 self.controller.command(command)
             if request.get("files"):
                 self.open_files(request["files"])
+            elif self.controller.app == "photo" and not self.controller.external:
+                self.controller.start()
             # A covered Wayland game may stop servicing its command loop.
             # The emulator presents its menu after RetroArch confirms the pause.
             if command != "pause-game":
@@ -139,6 +141,9 @@ class AppControl(QObject):
         if not files:
             return
         self._clear_pending_file_open()
+        if controller.app == "photo":
+            controller.open_external(files[0])
+            return
         paths = []
         for value in files:
             url = QUrl(value)
@@ -400,9 +405,14 @@ def main(argv=None, *, options=None, trace=None):
         controller.attempt(lambda source=source: controller.library.add(source))
     if controller.library:
         controller.library.changed.connect(lambda: trace.mark('libraryReady') if not controller.library.pending else None)
-    controller.start()
-    if options.files:
+    if options.app == "photo" and options.files:
         controller.attempt(lambda: control.open_files(options.files))
+        if controller.external is None:
+            controller.start()
+    else:
+        controller.start()
+        if options.files:
+            controller.attempt(lambda: control.open_files(options.files))
     if options.command:
         controller.command(options.command)
     show()

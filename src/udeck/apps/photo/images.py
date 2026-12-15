@@ -149,6 +149,13 @@ class PhotoImages(QObject):
     def clear(self):
         self._replace([])
 
+    def clear_temporary(self):
+        self.clear()
+        for key, (token, _, _) in list(self.published.items()):
+            if key[-1]:
+                self.frames.remove(token)
+                del self.published[key]
+
     def close(self):
         self.clear()
         self.pool.waitForDone()
