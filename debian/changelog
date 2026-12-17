@@ -1,3 +1,13 @@
+udeck (1.2.0) unstable; urgency=medium
+
+  * Add Photo to Home with a thumbnail gallery, zoom and focus restoration.
+  * Browse images in the same folder from Files without importing them.
+  * Prioritize visible images, limit cache use and load the gallery in batches.
+  * Install Qt image format plugins for the built-in photo viewer.
+  * Enlarge Agent chat text, show live activity and align session options.
+
+ -- uDeck Project <zhubby@users.noreply.github.com>  Thu, 17 Dec 2026 08:48:56 +0000
+
 udeck (1.1.0) unstable; urgency=medium
 
   * Split Agent into a session sidebar and a chat history with message bubbles.
