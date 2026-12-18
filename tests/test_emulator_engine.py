@@ -5,6 +5,7 @@
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
 
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -27,7 +28,7 @@ def wait_for(predicate, seconds=5):
 def frontend(tmp_path):
     commands = tmp_path / "commands"
     script = tmp_path / "frontend"
-    script.write_text(f"#!{sys.executable}\ncommands_path = {str(commands)!r}\n" + '''
+    body = f"commands_path = {str(commands)!r}\n" + '''
 import pathlib, re, sys
 args = sys.argv[1:]
 config = pathlib.Path(args[args.index("--appendconfig") + 1]).read_text()
@@ -48,7 +49,8 @@ for command in sys.stdin:
         print(f'[State]: Loading state "{state}"', file=sys.stderr, flush=True)
     elif command == "ACK_VERSION":
         print("1.20.0", flush=True)
-''')
+'''
+    script.write_text("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " -c " + shlex.quote(body) + ' "$0" "$@"\n')
     script.chmod(0o700)
     core = tmp_path / "core.so"
     core.write_bytes(b"isolated core identity")

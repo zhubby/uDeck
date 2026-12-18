@@ -5,4 +5,4 @@
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"

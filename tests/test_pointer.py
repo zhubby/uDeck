@@ -251,6 +251,43 @@ def test_unsafe_partial_motion_is_not_replayed_after_recovery(pointer_device, tm
         controller.close()
 
 
+@pytest.mark.parametrize('transition', ['focus', 'output'])
+def test_partial_motion_is_discarded_when_trackball_ownership_changes(pointer_device, tmp_path, transition):
+    from udeck.controller import ShellController
+    from udeck.core import ConfigStore
+    from udeck.mock import MockBackend
+    from udeck.trackball import TrackballInput
+    from udeck.virtual_input import VirtualInput
+
+    guard, device, events, _ = pointer_device
+    controller = ShellController(MockBackend(), config=ConfigStore(tmp_path / 'config.json'), mock=True)
+    output = VirtualInput()
+    output.available = True
+    output.pointer = 20
+    requests = []
+    output._request = lambda *arguments: requests.append(arguments)
+    output._flush = lambda: None
+    trackball = TrackballInput(guard, controller, output=output)
+    controller.foregroundChanged.emit(True)
+    guard.start()
+    try:
+        events[:] = [input_event(2, 0, 9)]
+        guard._read(device.path)
+        if transition == 'focus':
+            controller.foregroundChanged.emit(False)
+            controller.foregroundChanged.emit(True)
+        else:
+            output.failed.emit('disconnected')
+            output.available = True
+        events[:] = [input_event(0, 0)]
+        guard._read(device.path)
+        assert requests == []
+    finally:
+        trackball.close()
+        output.close()
+        controller.close()
+
+
 def test_wheel_and_external_pointer_do_not_create_trackball_frames(pointer_device):
     guard, device, events, _ = pointer_device
     frames = []

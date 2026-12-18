@@ -196,12 +196,17 @@ def test_package_build_keeps_source_identity_out_of_child_environment(source, tm
     commands = tmp_path / 'bin'
     commands.mkdir()
     (commands / 'dpkg').write_text('#!/bin/sh\necho arm64\n')
-    (commands / 'dpkg-buildpackage').write_text(
-        f'#!{sys.executable}\n'
+    child = (
         'import json, os\nfrom pathlib import Path\n'
         'names = ("UDECK_SOURCE_REVISION", "UDECK_SOURCE_DIRTY", "DEB_BUILD_OPTIONS", "UDECK_TEST_BUILD_SENTINEL")\n'
         'Path(os.environ["UDECK_TEST_CHILD_ENV"]).write_text(json.dumps({name: os.environ.get(name) for name in names}))\n'
-        'raise SystemExit(23)\n')
+        'raise SystemExit(23)\n'
+    )
+    # The workspace can live under a path containing spaces.  A direct
+    # interpreter shebang then fails on macOS before the fixture can run.
+    (commands / 'dpkg-buildpackage').write_text(
+        '#!/bin/sh\n'
+        f'exec {shlex.quote(sys.executable)} -c {shlex.quote(child)} "$0" "$@"\n')
     for command in commands.iterdir():
         command.chmod(0o755)
     for name, value in {'UDECK_SOURCE_REVISION': 'a' * 40, 'UDECK_SOURCE_DIRTY': 'true'}.items():

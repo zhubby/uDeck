@@ -6,6 +6,7 @@
 """
 
 import copy
+import shlex
 import sys
 import time
 from pathlib import Path
@@ -169,7 +170,7 @@ def test_no_content_state_uses_native_library_name_through_save_and_load(applica
                                            "version": "1", "coreHash": "a" * 64})
     # A separate process follows RetroArch's no-content naming and stdin protocol.
     frontend = tmp_path / "frontend"
-    frontend.write_text(f"#!{sys.executable}\nstate_name = {library_name + '.state'!r}\n" + '''
+    body = f"state_name = {library_name + '.state'!r}\n" + '''
 import pathlib, re, sys
 args = sys.argv[1:]
 config = pathlib.Path(args[args.index("--appendconfig") + 1]).read_text()
@@ -189,7 +190,8 @@ for command in sys.stdin:
         print(f'[State]: Loading state "{state}"', file=sys.stderr, flush=True)
     elif command == "VERSION":
         print("1.20.0", flush=True)
-''')
+'''
+    frontend.write_text("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " -c " + shlex.quote(body) + ' "$0" "$@"\n')
     frontend.chmod(0o700)
     item = {"id": "core:original_core", "platform": "original-core", "coreId": "original_core",
             "noContent": True, "path": "", "format": ""}

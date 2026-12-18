@@ -7,6 +7,7 @@
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -42,7 +43,7 @@ def prepared(tmp_path):
 
 def fake_ffmpeg(tmp_path, monkeypatch, script):
     executable = tmp_path / "ffmpeg fixture"
-    executable.write_text("#!" + sys.executable + "\n" + script)
+    executable.write_text("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " -c " + shlex.quote(script) + ' "$0" "$@"\n')
     executable.chmod(0o700)
     monkeypatch.setattr("udeck.apps.media.seekable.shutil.which", lambda _name: str(executable))
     return executable

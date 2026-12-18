@@ -109,6 +109,8 @@ class EmbeddedSubtitles(QObject):
                 process.deleteLater()
             else:
                 process.kill()
+                process.waitForFinished(1000)
+                process.deleteLater()
         self.index = -1
         self.cues = None
         self.data.clear()

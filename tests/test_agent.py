@@ -7,6 +7,7 @@
 import base64
 import hashlib
 import io
+import shlex
 import sys
 import tarfile
 import textwrap
@@ -414,7 +415,7 @@ def test_binary_install_rollback_preserves_active_on_bad_archive(qt_application,
     distribution = {"version": "1.0.0", "url": "fixture", "sha256": ""}
     monkeypatch.setattr(catalog, "available", lambda _key: distribution)
     archive = tmp_path / "fixture.tar.gz"
-    script = f"#!{sys.executable}\n" + textwrap.dedent(_AGENT)
+    script = "#!/bin/sh\nexec " + shlex.quote(sys.executable) + " -c " + shlex.quote(textwrap.dedent(_AGENT)) + ' "$0" "$@"\n'
     with tarfile.open(archive, "w:gz") as tar:
         member = tarfile.TarInfo("test-folder/opencode")
         member.mode = 0o755

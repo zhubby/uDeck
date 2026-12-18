@@ -62,6 +62,9 @@ class TrackballInput(QObject):
 
     def window_active(self, active):
         if self.foreground != active:
+            # A report may be split across reads.  Drop its first axis when
+            # ownership changes so it cannot be delivered to the next target.
+            self.pointer.discard_motion()
             self.cancel()
         self.foreground = active
 
@@ -69,6 +72,7 @@ class TrackballInput(QObject):
         active = next((entry for entry in rows if entry.get('active') and entry.get('appId') != APP_ID), None)
         target = (active['id'], active.get('appId', '')) if active else None
         if target != self.target:
+            self.pointer.discard_motion()
             self.cancel()
         self.target = target
 
@@ -97,6 +101,7 @@ class TrackballInput(QObject):
         self.diagnostic = diagnostic
 
     def _failed(self, _message):
+        self.pointer.discard_motion()
         self.cancel()
 
     def cancel(self):

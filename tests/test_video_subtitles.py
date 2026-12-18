@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -45,7 +46,8 @@ def extractor():
 def fake_ffmpeg(tmp_path, monkeypatch):
     def install(body):
         executable = tmp_path / "ffmpeg"
-        executable.write_text(f"#!{sys.executable}\nimport sys, time\n" + body)
+        script = "import sys, time\n" + body
+        executable.write_text("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " -c " + shlex.quote(script) + ' "$0" "$@"\n')
         executable.chmod(0o700)
         monkeypatch.setenv("PATH", str(tmp_path))
     return install

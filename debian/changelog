@@ -1,3 +1,10 @@
+udeck (1.2.1) unstable; urgency=medium
+
+  * Discard partial trackball reports when focus, window ownership or output changes.
+  * Keep release environment tests portable when the workspace path contains spaces.
+
+ -- uDeck Project <zhubby@users.noreply.github.com>  Fri, 18 Dec 2026 00:00:00 +0000
+
 udeck (1.2.0) unstable; urgency=medium
 
   * Add Photo to Home with a thumbnail gallery, zoom and focus restoration.
