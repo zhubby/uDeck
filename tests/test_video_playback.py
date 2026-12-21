@@ -33,6 +33,27 @@ def test_video_end_reveals_controls_for_replay(video):
     assert video.store.data["positions"]["finished-video"] == 0
 
 
+def test_media_poll_does_not_publish_when_only_position_persistence_changes(video, monkeypatch):
+    published = []
+    video.changed.connect(lambda: published.append(True))
+    video.media.snapshot = lambda: {"playing": False}
+    video.poll()
+    video.poll()
+    assert not published
+
+
+def test_media_poll_publishes_once_when_video_controls_hide(video, monkeypatch):
+    published = []
+    video.changed.connect(lambda: published.append(True))
+    video.page = "player"
+    video.inactive = 4
+    video.media.snapshot = lambda: {"playing": True}
+    video.poll()
+    assert len(published) == 1
+    video.poll()
+    assert len(published) == 1
+
+
 def test_video_settings_ignore_the_legacy_music_resume_preference(video):
     video.store.data["preferences"]["resumeMusic"] = True
 

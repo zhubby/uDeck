@@ -1,7 +1,7 @@
 # tools/
-> L2 | Parent: ../AGENTS.md
 
 benchmark-app-state.py: 控制器状态更新基准；不计 QML 解析和渲染。
+benchmark-performance-matrix.py: 跨模块本地性能矩阵；覆盖扫描、Files 查询、Console 进程快照、控制器快照和 Qt 模型缓存；不计 QML 解析和渲染。
 build-deb: shell 构建入口；委托 build-release 输出完整套件。
 build-release: 稳定版本门禁、上一稳定包选择、构建身份环境隔离和发布归档。
 test-suite: 逐文件隔离 pytest；记录超时、JUnit 和汇总数据，不重试。
@@ -24,5 +24,3 @@ verify-windows.py: 窗口发现、激活与关闭探针。
 
 发布构建必须执行完整测试。
 版本读取 src/udeck/__init__.py，不维护第二版本源。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md

@@ -18,6 +18,7 @@ from PySide6.QtCore import QCoreApplication
 
 from udeck.apps.common.controller import AppController
 from udeck.apps.common.state import AppState
+from udeck.core import ConfigStore
 
 
 @pytest.mark.parametrize('app', ['reader', 'terminal'])
@@ -75,6 +76,70 @@ def test_selection_and_progress_updates_do_not_rebuild_or_serialize_the_library(
         assert controller.selectedIndex == 9998
         assert controller.selectedItem["title"] == "Book 9998"
         assert len(resets) == 1
+        assert application
+    finally:
+        controller.close()
+
+
+def test_full_snapshot_derives_fresh_rows_without_reconciling_an_unchanged_view(tmp_path, monkeypatch):
+    controller = AppController("reader", tmp_path, tmp_path / "settings.json")
+    try:
+        controller.library.items = [{"id": str(i), "sourceId": "books", "title": str(i),
+                                     "format": "PDF", "folder": "/books"} for i in range(3)]
+        derive, reconcile = controller.rows, controller._reconcile_rows
+        calls = []
+
+        def rows():
+            calls.append("derive")
+            return derive()
+
+        def refresh(entries):
+            calls.append("reconcile")
+            reconcile(entries)
+
+        monkeypatch.setattr(controller, "rows", rows)
+        monkeypatch.setattr(controller, "_reconcile_rows", refresh)
+        assert controller.snapshot()["selected"] == "0"
+        assert calls == ["derive", "reconcile"]
+        controller.select("2")
+        calls.clear()
+        controller.library.items[0]["title"] = "Latest"
+        assert controller.snapshot()["cards"][0]["title"] == "Latest"
+        assert controller.snapshot(compact=True)["selected"] == "2"
+        assert calls == ["derive"]
+        calls.clear()
+        controller.library.items = controller.library.items[:-1]
+        assert controller.snapshot()["selected"] == "1"
+        assert controller.cardModel.rowCount() == 2
+        assert controller.selectedItem["title"] == "1"
+        assert calls == ["derive", "reconcile"]
+    finally:
+        controller.close()
+
+
+def test_unchanged_preferences_poll_avoids_reloading_settings(tmp_path, monkeypatch):
+    application = QCoreApplication.instance() or QCoreApplication([])
+    controller = AppController("reader", tmp_path, tmp_path / "settings.json")
+    try:
+        def unexpected_reload(_path):
+            raise AssertionError("unchanged settings were reparsed")
+
+        monkeypatch.setattr("udeck.apps.common.controller.ConfigStore", unexpected_reload)
+        controller.poll()
+        assert application
+    finally:
+        controller.close()
+
+
+def test_changed_preferences_poll_reloads_settings(tmp_path):
+    application = QCoreApplication.instance() or QCoreApplication([])
+    controller = AppController("reader", tmp_path, tmp_path / "settings.json")
+    try:
+        config = ConfigStore(controller.config_path)
+        config.data["preferences"]["theme"] = "dark"
+        config.save()
+        controller.poll()
+        assert controller.theme == "dark"
         assert application
     finally:
         controller.close()

@@ -79,6 +79,27 @@ def test_new_batch_visible_with_warm_index(tmp_path):
     assert lib.visible_rows() == lib.items
 
 
+def test_scan_batches_coalesce_after_first_paint(qt_application, tmp_path, monkeypatch):
+    lib = library.PhotoLibrary(AppState("photo", tmp_path))
+    published = []
+    lib.changed.connect(lambda: published.append(time.monotonic()))
+    monkeypatch.setattr(lib, "_active", lambda *_: True)
+    (tmp_path / "image.jpg").write_bytes(b"image")
+    row = photo_item(photo_source(tmp_path), tmp_path / "image.jpg")
+    lib._batch(1, "source", [row])
+    assert len(published) == 1
+    lib._batch(1, "source", [row])
+    lib._batch(1, "source", [row])
+    assert len(published) == 1
+    deadline = time.monotonic() + 1
+    while len(published) < 2 and time.monotonic() < deadline:
+        qt_application.processEvents()
+        time.sleep(.005)
+    assert len(published) == 2
+    lib.close()
+    assert not lib._batch_timer.isActive()
+
+
 def test_unchanged_scan_publishes_only_new_versions(tmp_path):
     source = photo_source(tmp_path)
     for n in range(16):

@@ -61,48 +61,85 @@ class DesktopCatalog:
         self.locale = locale or (system_locale.getlocale()[0] or "en_US")
         self.by_id = {}
 
+    def _read_entry(self, path, directory, current_desktops):
+        identifier = str(path.relative_to(directory)).replace(os.sep, "-")
+        if identifier == "io.github.zhubby.uDeck.desktop":
+            return None
+        parser = configparser.ConfigParser(interpolation=None, strict=False)
+        parser.optionxform = str
+        try:
+            parser.read(path, encoding="utf-8")
+            section = parser["Desktop Entry"]
+            if any(section.get(field, "false").lower() == "true" for field in ("Hidden", "NoDisplay")):
+                return None
+            if section.get("Type") != "Application" or (not section.get("Exec") and section.get("DBusActivatable", "false").lower() != "true"):
+                return None
+            only = set(filter(None, section.get("OnlyShowIn", "").split(";")))
+            excluded = set(filter(None, section.get("NotShowIn", "").split(";")))
+            if (only and not only & current_desktops) or excluded & current_desktops:
+                return None
+            if section.get("TryExec") and not shutil.which(section["TryExec"]):
+                return None
+            locale_keys = [self.locale, self.locale.split("_")[0]]
+            name = next((section[f"Name[{key}]"] for key in locale_keys if f"Name[{key}]" in section), section.get("Name", path.stem))
+            comment = next((section[f"Comment[{key}]"] for key in locale_keys if f"Comment[{key}]" in section), section.get("Comment", ""))
+            categories = section.get("Categories", "").split(";")
+            category = next((value for value in categories if value in ("Development", "Game", "Graphics", "Network", "Office", "AudioVideo", "System", "Utility")), "Other")
+            return {
+                "id": identifier, "name": name, "subtitle": comment,
+                "icon": section.get("Icon", "application-x-executable"),
+                "startupWMClass": section.get("StartupWMClass", ""),
+                "category": category, "desktop": str(path), "exec": section.get("Exec", ""),
+                "terminal": section.get("Terminal", "false").lower() == "true",
+                "workingDirectory": section.get("Path", ""),
+                "mimeTypes": list(filter(None, section.get("MimeType", "").split(";"))),
+            }
+        except (OSError, KeyError, ValueError, configparser.Error):
+            return None
+
+    def _directories_and_desktops(self):
+        current_desktops = set(os.environ.get("XDG_CURRENT_DESKTOP", "uDeck:labwc").split(":"))
+        return [Path(directory) for directory in self.directories], current_desktops
+
+    def native_entries(self):
+        """Read only uDeck's fixed application launchers.
+
+        The general catalog remains available for file-handler discovery. The
+        shell startup path only needs these stable IDs and should not parse an
+        entire desktop environment containing hundreds of unrelated launchers.
+        """
+        directories, current_desktops = self._directories_and_desktops()
+        identifiers = [f"{app_id}.desktop" for app_id in APP_IDS.values()]
+        identifiers.append("io.github.zhubby.uDeck.Terminal.desktop")
+        entries, seen = [], set()
+        for directory in directories:
+            for identifier in identifiers:
+                if identifier in seen:
+                    continue
+                path = directory / identifier
+                if not path.is_file():
+                    continue
+                entry = self._read_entry(path, directory, current_desktops)
+                seen.add(identifier)
+                if entry:
+                    entries.append(entry)
+        self.by_id = {entry["id"]: entry for entry in entries}
+        return sorted(entries, key=lambda entry: entry["name"].casefold())
+
     def entries(self):
         entries = []
         seen = set()
-        current_desktops = set(os.environ.get("XDG_CURRENT_DESKTOP", "uDeck:labwc").split(":"))
-        for directory in self.directories:
+        directories, current_desktops = self._directories_and_desktops()
+        for directory in directories:
             directory = Path(directory)
             for path in sorted(directory.rglob("*.desktop")):
                 identifier = str(path.relative_to(directory)).replace(os.sep, "-")
                 if identifier in seen or identifier == "io.github.zhubby.uDeck.desktop":
                     continue
                 seen.add(identifier)
-                parser = configparser.ConfigParser(interpolation=None, strict=False)
-                parser.optionxform = str
-                try:
-                    parser.read(path, encoding="utf-8")
-                    section = parser["Desktop Entry"]
-                    if any(section.get(field, "false").lower() == "true" for field in ("Hidden", "NoDisplay")):
-                        continue
-                    if section.get("Type") != "Application" or (not section.get("Exec") and section.get("DBusActivatable", "false").lower() != "true"):
-                        continue
-                    only = set(filter(None, section.get("OnlyShowIn", "").split(";")))
-                    excluded = set(filter(None, section.get("NotShowIn", "").split(";")))
-                    if (only and not only & current_desktops) or excluded & current_desktops:
-                        continue
-                    if section.get("TryExec") and not shutil.which(section["TryExec"]):
-                        continue
-                    locale_keys = [self.locale, self.locale.split("_")[0]]
-                    name = next((section[f"Name[{key}]"] for key in locale_keys if f"Name[{key}]" in section), section.get("Name", path.stem))
-                    comment = next((section[f"Comment[{key}]"] for key in locale_keys if f"Comment[{key}]" in section), section.get("Comment", ""))
-                    categories = section.get("Categories", "").split(";")
-                    category = next((value for value in categories if value in ("Development", "Game", "Graphics", "Network", "Office", "AudioVideo", "System", "Utility")), "Other")
-                    entries.append({
-                        "id": identifier, "name": name, "subtitle": comment,
-                        "icon": section.get("Icon", "application-x-executable"),
-                        "startupWMClass": section.get("StartupWMClass", ""),
-                        "category": category, "desktop": str(path), "exec": section.get("Exec", ""),
-                        "terminal": section.get("Terminal", "false").lower() == "true",
-                        "workingDirectory": section.get("Path", ""),
-                        "mimeTypes": list(filter(None, section.get("MimeType", "").split(";"))),
-                    })
-                except (OSError, KeyError, ValueError, configparser.Error):
-                    continue
+                entry = self._read_entry(path, directory, current_desktops)
+                if entry:
+                    entries.append(entry)
         self.by_id = {entry["id"]: entry for entry in entries}
         return sorted(entries, key=lambda entry: entry["name"].casefold())
 

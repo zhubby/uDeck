@@ -106,6 +106,26 @@ def test_vertical_pan_and_menu(gallery):
     assert c.view.y == 0 and not c.photoView["canZoomOut"]
 
 
+def test_thumbnail_updates_refresh_cached_role_and_notify_once(gallery):
+    model = gallery.cardModel
+    index = model.index(0, 0)
+    identifier = model.entries[0]["id"]
+    assert model.data(index, model.entry_role)["cover"] == ""
+    changed = QSignalSpy(model.dataChanged)
+    url = "image://photo/thumbnail"
+    gallery._set_thumbnail(identifier, url, "")
+    assert model.data(index, model.entry_role)["cover"] == url
+    assert gallery._rows[0]["cover"] == url
+    assert changed.count() == 1
+    gallery._set_thumbnail(identifier, url, "")
+    gallery._expire_thumbnail(identifier, "image://photo/old")
+    assert changed.count() == 1
+    gallery._expire_thumbnail(identifier, url)
+    assert model.data(index, model.entry_role)["cover"] == ""
+    assert gallery._rows[0]["cover"] == ""
+    assert changed.count() == 2
+
+
 def test_eviction_clears_only_the_expired_thumbnail(qt_application, gallery):
     c = gallery
     c.images.frames.limit = 160 * 80 * 4

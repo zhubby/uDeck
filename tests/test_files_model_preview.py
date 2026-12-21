@@ -24,6 +24,26 @@ def test_file_model_fetches_rows_incrementally_and_preserves_marks():
     assert not model.canFetchMore(QModelIndex())
 
 
+def test_card_model_reuses_serialized_rows_and_invalidates_one_changed_row(monkeypatch):
+    module = importlib.import_module("udeck.apps.common.model")
+    calls = []
+
+    def counted_render(value, language):
+        calls.append((value["id"], language))
+        return dict(value)
+
+    monkeypatch.setattr(module, "render", counted_render)
+    model = module.CardListModel()
+    model.set_entries([{"id": "one", "title": "One"}, {"id": "two", "title": "Two"}], "en")
+    role = model.entry_role
+    assert model.data(model.index(0), role) == model.data(model.index(0), role)
+    assert calls == [("one", "en")]
+
+    assert model.update_entry(1, {"id": "two", "title": "Updated"})
+    assert model.data(model.index(1), role)["title"] == "Updated"
+    assert calls == [("one", "en"), ("two", "en")]
+
+
 def test_text_preview_is_bounded_plain_text_and_does_not_follow_symlinks(tmp_path):
     module = importlib.import_module("udeck.file_preview")
     path = tmp_path / "example.txt"

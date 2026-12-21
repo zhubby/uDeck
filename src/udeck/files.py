@@ -31,6 +31,9 @@ class CollisionError(FileExistsError):
     pass
 
 
+_NATURAL_SPLIT = re.compile(r"(\d+)")
+
+
 def rename_noreplace(source, target):
     library = ctypes.CDLL(None, use_errno=True)
     arguments = (os.fsencode(source), os.fsencode(target))
@@ -59,18 +62,23 @@ def validate_name(name):
 
 def natural_key(name):
     return [int(part) if part.isdigit() else part.casefold()
-            for part in re.split(r"(\d+)", name)]
+            for part in _NATURAL_SPLIT.split(name)]
 
 
 def query_entries(entries, query="", sort="name", descending=False, kind="all"):
     query = query.casefold().strip()
-    selected = [entry for entry in entries if (not query or query in entry["name"].casefold())
-                and (kind == "all" or entry.get("directory") or entry.get("kind") == kind)]
+    directories, regular = [], []
+    for entry in entries:
+        if query and query not in entry["name"].casefold():
+            continue
+        if kind != "all" and not entry.get("directory") and entry.get("kind") != kind:
+            continue
+        (directories if entry.get("directory") else regular).append(entry)
     def key(entry):
         name = natural_key(entry["name"])
         return (entry.get(sort, 0), name) if sort in ("size", "modified") else name
-    directories = sorted((entry for entry in selected if entry.get("directory")), key=key, reverse=descending)
-    regular = sorted((entry for entry in selected if not entry.get("directory")), key=key, reverse=descending)
+    directories.sort(key=key, reverse=descending)
+    regular.sort(key=key, reverse=descending)
     return directories + regular
 
 
@@ -113,29 +121,35 @@ class FileOperations:
     def list_directory(self, directory, show_hidden=False):
         directory = Path(directory)
         result = []
-        for entry in directory.iterdir():
-            if not show_hidden and entry.name.startswith("."):
-                continue
-            try:
-                is_directory = entry.is_dir()
-                information = entry.lstat()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                if not show_hidden and entry.name.startswith("."):
+                    continue
+                path = Path(entry.path)
+                try:
+                    is_directory = entry.is_dir()
+                    information = entry.stat(follow_symlinks=False)
+                    name = entry.name
+                    symlink = entry.is_symlink()
+                    identifier = str(path)
+                except OSError:
+                    result.append({"id": str(path), "path": str(path), "name": entry.name,
+                                   "directory": False, "subtitle": tr(Msg.INACCESSIBLE), "icon": "dialog-warning"})
+                    continue
                 size = information.st_size
                 subtitle = tr(Msg.FOLDER) if is_directory else self.format_size(size)
-                if entry.is_symlink():
+                if symlink:
                     subtitle += tr(Msg.LINK_SUFFIX)
-                kind, mime, icon = file_kind(entry.name, is_directory)
+                kind, mime, icon = file_kind(name, is_directory)
                 result.append({
-                    "id": str(entry), "path": str(entry), "name": entry.name,
+                    "id": identifier, "path": identifier, "name": name,
                     "directory": is_directory, "subtitle": subtitle,
                     "icon": icon, "kind": kind, "mime": mime, "size": size,
                     "modified": information.st_mtime_ns,
                     "modifiedLabel": datetime.fromtimestamp(information.st_mtime).strftime("%Y-%m-%d %H:%M"),
                     "sizeLabel": "" if is_directory else self.format_size(size),
-                    "symlink": entry.is_symlink(),
+                    "symlink": symlink,
                 })
-            except OSError:
-                result.append({"id": str(entry), "path": str(entry), "name": entry.name,
-                               "directory": False, "subtitle": tr(Msg.INACCESSIBLE), "icon": "dialog-warning"})
         return query_entries(result)
 
     @staticmethod

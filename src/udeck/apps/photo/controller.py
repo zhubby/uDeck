@@ -257,9 +257,12 @@ class PhotoController(AppController):
         if index is not None:
             row = model.entries[index]
             if (row["cover"], row["photoError"]) != (url, error):
-                self._rows[index] = model.entries[index] = dict(row, cover=url, photoError=error)
-                cell = model.index(index, 0)
-                model.dataChanged.emit(cell, cell, [model.entry_role])
+                updated = dict(row, cover=url, photoError=error)
+                # A model reset shares the list. Let the model detect the change
+                # before replacing its row and notifying the view.
+                if self._rows is not model.entries:
+                    self._rows[index] = updated
+                model.update_entry(index, updated)
 
     def _sequence(self):
         if self.external:

@@ -201,6 +201,16 @@ def test_native_forwarding_preserves_files_and_only_absent_service_spawns(contro
             assert "timed out" in render(controller.toast, "en")
 
 
+def test_mock_startup_skips_host_catalog(qt_application, tmp_path):
+    catalog = SimpleNamespace(native_entries=lambda: pytest.fail("read host launchers in mock mode"))
+    shell = ShellController(MockBackend(), config=ConfigStore(tmp_path / "config.json"),
+                            catalog=catalog, mock=True)
+    try:
+        assert shell.applications
+    finally:
+        shell.close()
+
+
 def test_startup_scans_off_main_thread_and_waits_for_desktop_frame(tmp_path):
     application = QCoreApplication.instance() or QCoreApplication([])
     main_thread = threading.get_ident()

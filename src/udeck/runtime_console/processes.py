@@ -59,14 +59,22 @@ def read_snapshot(proc=Path("/proc"), *, ticks_per_second=None, page_size=None):
         if name in ("MemTotal", "MemAvailable"):
             memory[name] = int(value.split()[0]) * 1024
     processes = {}
-    for directory in proc.iterdir():
-        if not directory.name.isdigit():
-            continue
-        try:
-            value = read_process(int(directory.name), proc, page_size=page_size)
-            processes[value.identity.pid] = value
-        except (OSError, ValueError, IndexError):
-            continue
+    with os.scandir(proc) as entries:
+        for entry in entries:
+            try:
+                if not entry.name.isdigit() or not entry.is_dir(follow_symlinks=False):
+                    continue
+                directory = Path(entry.path)
+                text = (directory / "stat").read_text()
+                fields = text[text.rindex(")") + 2:].split()
+                value = Process(Identity(int(entry.name), int(fields[19])), int(fields[1]),
+                                entry.stat(follow_symlinks=False).st_uid,
+                                int(fields[11]) + int(fields[12]),
+                                max(0, int(fields[21])) * (page_size or os.sysconf("SC_PAGE_SIZE")),
+                                fields[0])
+                processes[value.identity.pid] = value
+            except (OSError, ValueError, IndexError):
+                continue
     return Snapshot(processes, sum(counters), counters[3] + (counters[4] if len(counters) > 4 else 0),
                     float((proc / "uptime").read_text().split()[0]), memory.get("MemTotal", 0),
                     memory.get("MemAvailable", 0), ticks_per_second or os.sysconf("SC_CLK_TCK"))

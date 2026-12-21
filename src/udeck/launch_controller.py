@@ -19,6 +19,13 @@ from .mock import mock_apps
 
 
 class LaunchControls:
+    def _application_entries(self):
+        if self.mock:
+            return mock_apps()
+        if hasattr(self.catalog, "native_entries"):
+            return self.catalog.native_entries()
+        return self.catalog.entries()
+
     @staticmethod
     def _native_applications(entries):
         return [entry for entry in entries if native_app_id(entry.get("id"))]
@@ -62,7 +69,7 @@ class LaunchControls:
             if not self._launch_closing:
                 self.startupLoaded.emit(result)
 
-        self.launch_executor.submit(mock_apps if self.mock else self.catalog.entries).add_done_callback(complete)
+        self.launch_executor.submit(self._application_entries).add_done_callback(complete)
 
     def _complete_startup(self, result):
         if self._launch_closing:

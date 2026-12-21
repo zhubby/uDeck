@@ -55,9 +55,9 @@ class EmulatorBrowser:
                 and self.platform not in {p["id"] for p in self.library.playlists}):
             self._return_to_platforms()
 
-    def _view_rows(self):
+    def _view_rows(self, rows=None):
         self._sync_core_browser()
-        return super()._view_rows()
+        return super()._view_rows(rows)
 
     def rows(self):
         self._sync_core_browser()

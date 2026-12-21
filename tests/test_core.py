@@ -86,6 +86,19 @@ def test_catalog_localization_visibility_and_user_override(tmp_path, monkeypatch
     assert catalog.entries() == []
 
 
+def test_native_catalog_reads_only_fixed_udeck_launchers(tmp_path):
+    for name in ("Music", "Photo", "Terminal"):
+        (tmp_path / f"io.github.zhubby.uDeck.{name}.desktop").write_text(
+            f"[Desktop Entry]\nType=Application\nName={name}\nExec=/bin/true\n"
+        )
+    (tmp_path / "unrelated.desktop").write_text(
+        "[Desktop Entry]\nType=Application\nName=Unrelated\nExec=/bin/true\n"
+    )
+    catalog = DesktopCatalog([tmp_path])
+    assert {entry["name"] for entry in catalog.native_entries()} == {"Music", "Photo", "Terminal"}
+    assert len(catalog.entries()) == 4
+
+
 def test_exec_field_codes_are_not_shell_commands():
     assert parse_exec('"/path with spaces/tool" --name %c %i %U %%', "中文", "icon") == [
         "/path with spaces/tool", "--name", "中文", "--icon", "icon", "%"

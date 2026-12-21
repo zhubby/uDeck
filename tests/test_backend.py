@@ -15,6 +15,25 @@ import udeck.backend as backend_module
 from udeck.backend import NM, SystemBackend
 
 
+def test_hardware_refresh_deduplicates_unchanged_state(monkeypatch, tmp_path):
+    backend = SystemBackend()
+    backend.loop.close()
+    emitted = []
+    backend.updated.connect(emitted.append)
+    backlight = tmp_path / "backlight"
+    backlight.mkdir()
+    (backlight / "max_brightness").write_text("100")
+    (backlight / "brightness").write_text("42")
+    monkeypatch.setattr(backend_module, "read_battery", lambda *_: backend.state["battery"])
+    # Avoid writing sysfs and exercise the state comparison directly.
+    backend.backlight = backlight
+    monkeypatch.setattr(backend_module.Path, "glob", lambda self, pattern: [backlight]
+                        if str(self) == "/sys/class/backlight" else [])
+    backend.refresh_hardware()
+    backend.refresh_hardware()
+    assert emitted == [{"brightness": {"available": True, "value": .42}}]
+
+
 def test_bluetooth_stop_waits_for_start_and_cancels_its_timeout():
     async def scenario():
         backend = SystemBackend()

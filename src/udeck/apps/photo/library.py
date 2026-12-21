@@ -6,15 +6,16 @@
 
 import hashlib
 import os
+import stat
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer, Signal
 
 from udeck.apps.common.library import EXTENSIONS, Library, ScanSignals, ScanTask
 from udeck.files import natural_key
 from udeck.i18n import Msg, error_text, tr
 
-from .files import directory_fd, open_verified, ordered, photo_item, photo_source
+from .files import directory_fd, open_verified, ordered, photo_item_from_stat, photo_source
 
 LIMIT = 20_000
 
@@ -28,23 +29,28 @@ def candidates(source, cancelled, *, recursive=True):
                     raise InterruptedError
                 if entry.is_dir(follow_symlinks=False):
                     if recursive and not entry.name.startswith("."):
-                        names.append(entry.name + "/")
-                elif Path(entry.name).suffix.lower() in EXTENSIONS["photo"] and entry.is_file(follow_symlinks=False):
-                    names.append(entry.name)
-        for name in sorted(names, key=lambda s: (natural_key(s), s)):
+                        names.append((entry.name + "/", None))
+                elif Path(entry.name).suffix.lower() in EXTENSIONS["photo"]:
+                    try:
+                        st = entry.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if stat.S_ISREG(st.st_mode):
+                        names.append((entry.name, st))
+        for name, st in sorted(names, key=lambda value: (natural_key(value[0]), value[0])):
             if cancelled():
                 raise InterruptedError
             if name.endswith("/"):
                 yield from visit(folder / name)
             else:
-                yield photo_item(source, folder / name)
+                yield photo_item_from_stat(source, folder / name, st)
 
     yield from visit(Path(source.path))
 
 
-def photo_digest(item, cancelled):
+def photo_digest(item, cancelled, root_fd=None):
     digest = hashlib.sha256()
-    with open_verified(item) as stream:
+    with open_verified(item, root_fd=root_fd) as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             if cancelled():
                 raise InterruptedError
@@ -68,12 +74,16 @@ def scan_photos(source, cancelled, cache, emit_batch, first_batch):
             batch = []
     if batch:
         emit_batch(batch)
-    for item in rows:
-        if cancelled():
-            raise InterruptedError
-        cached = cache.get(item["path"], {})
-        same = cached.get("version") == item["version"]
-        item["fingerprint"] = (same and cached.get("fingerprint")) or photo_digest(item, cancelled)
+    with directory_fd(Path(source.path)) as root_fd:
+        root_stat = os.fstat(root_fd)
+        if (root_stat.st_dev, root_stat.st_ino) != (source.device, source.inode):
+            raise OSError(tr(Msg.SOURCE_DISCONNECTED))
+        for item in rows:
+            if cancelled():
+                raise InterruptedError
+            cached = cache.get(item["path"], {})
+            same = cached.get("version") == item["version"]
+            item["fingerprint"] = (same and cached.get("fingerprint")) or photo_digest(item, cancelled, root_fd)
     if not source.available():
         raise OSError(tr(Msg.SOURCE_DISCONNECTED))
     rows = ordered(rows)
@@ -111,6 +121,11 @@ class PhotoLibrary(Library):
         super().__init__("photo", state, parent)
         self.first_batch = 15
         self.batches = {}
+        self._batch_dirty = False
+        self._batch_timer = QTimer(self)
+        self._batch_timer.setSingleShot(True)
+        self._batch_timer.setInterval(75)
+        self._batch_timer.timeout.connect(self._flush_batches)
         self.lost.connect(self._discard)
 
     @property
@@ -123,10 +138,14 @@ class PhotoLibrary(Library):
         return task
 
     def refresh(self):
+        self._batch_timer.stop()
+        self._batch_dirty = False
         self.batches.clear()
         super().refresh()
 
     def cancel_scan(self):
+        self._batch_timer.stop()
+        self._batch_dirty = False
         self.cancel.set()
         self.generation += 1
         self.pending.clear()
@@ -135,6 +154,14 @@ class PhotoLibrary(Library):
 
     def _discard(self, source_id):
         self.batches.pop(source_id, None)
+        if not self.batches:
+            self._batch_timer.stop()
+            self._batch_dirty = False
+
+    def _flush_batches(self):
+        if self._batch_dirty:
+            self._batch_dirty = False
+            self.changed.emit()
 
     def _active(self, generation, source_id):
         if generation != self.generation or self.cancel.is_set() or source_id not in self.pending:
@@ -146,12 +173,18 @@ class PhotoLibrary(Library):
     def _batch(self, generation, source_id, batch):
         if self._active(generation, source_id):
             self.batches.setdefault(source_id, []).extend(batch)
-            self.changed.emit()
+            if not self._batch_timer.isActive() and not self._batch_dirty:
+                self.changed.emit()
+                self._batch_timer.start()
+            else:
+                self._batch_dirty = True
 
     def _done(self, generation, source_id, items, error):
         if not self._active(generation, source_id):
             self.tasks = [t for t in self.tasks if (t.generation, t.source.id) != (generation, source_id)]
             return
+        self._batch_timer.stop()
+        self._batch_dirty = False
         self._discard(source_id)
         super()._done(generation, source_id, items, error)
 
@@ -174,3 +207,8 @@ class PhotoLibrary(Library):
             for row in rows:
                 paths.setdefault(row["path"], row)
         return list(paths.values())
+
+    def close(self):
+        self._batch_timer.stop()
+        self._batch_dirty = False
+        super().close()

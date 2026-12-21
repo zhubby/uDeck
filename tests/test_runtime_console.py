@@ -170,6 +170,20 @@ def test_unchanged_application_info_does_not_republish_console_summary(monkeypat
         console.close()
 
 
+def test_console_rebuild_aliases_a_unique_related_window(monkeypatch):
+    from udeck.runtime_console import service
+
+    monkeypatch.setattr(service.QDBusConnection, "sessionBus", lambda: None)
+    console = RuntimeConsole(mock=True)
+    app = "io.github.zhubby.uDeck.Emulator"
+    console.set_windows([window("related", "com.libretro.RetroArch")])
+    console.infos[app] = {"relatedWindows": [{"pid": 42, "appId": "com.libretro.RetroArch"}]}
+    console.metrics[app] = {"members": [Identity(42, 1)]}
+    console._rebuild()
+    assert console.aliases == {"com.libretro.RetroArch": app}
+    console.close()
+
+
 @pytest.mark.parametrize("reopened", [False, True])
 def test_application_info_from_previous_visibility_cannot_change_current_state(monkeypatch, reopened):
     from udeck.runtime_console import service

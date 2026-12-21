@@ -30,7 +30,7 @@ from .input_method import InputMethodController
 from .key_test import KeyTestControls
 from .launch_controller import LaunchControls
 from .menu_icons import system_menu_icons
-from .mock import mock_apps, mock_system_info
+from .mock import mock_system_info
 from .runtime_console.controls import ConsoleControls
 from .sharing import SharingControls
 from .shortcut_controller import ShortcutControls
@@ -81,7 +81,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
         self.input_method = InputMethodController(self, mock=mock, theme=input_theme)
         self.navigation = Navigation(self.config.data["focus"])
         self.catalog = catalog or DesktopCatalog(locale=self.language)
-        self.applications = [] if defer_startup else self._native_applications(mock_apps() if mock else self.catalog.entries())
+        self.applications = [] if defer_startup else self._native_applications(self._application_entries())
         self.data = dict(backend.state)
         self.data.update({"windows": [], "files": [], "directory": str(Path.home()),
                           "input": {"available": False, "verified": False}})
@@ -356,7 +356,7 @@ class ShellController(ConsoleControls, LaunchControls, KeyTestControls, WifiCont
         self.language = language
         if not self.mock:
             self.catalog.locale = language
-            self.applications = self._native_applications(self.catalog.entries())
+            self.applications = self._native_applications(self._application_entries())
             self._restore_app_category()
         for page, identifier in selected_apps.items():
             self.navigation.page = page

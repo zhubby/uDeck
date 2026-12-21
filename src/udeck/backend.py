@@ -496,10 +496,16 @@ class SystemBackend(WifiBackend, QObject):
             self.backlight = backlights[0]
             maximum = int((self.backlight / "max_brightness").read_text())
             value = int((self.backlight / "brightness").read_text()) / maximum
-            self.publish("brightness", {"available": os.access(self.backlight / "brightness", os.W_OK), "value": value})
+            state = {"available": os.access(self.backlight / "brightness", os.W_OK), "value": value}
+            if state != self.state["brightness"]:
+                self.publish("brightness", state)
         except (OSError, ValueError, IndexError, ZeroDivisionError):
-            self.publish("brightness", {"available": False, "value": 0})
-        self.publish("battery", read_battery(Path("/sys/class/power_supply")))
+            state = {"available": False, "value": 0}
+            if state != self.state["brightness"]:
+                self.publish("brightness", state)
+        battery = read_battery(Path("/sys/class/power_supply"))
+        if battery != self.state["battery"]:
+            self.publish("battery", battery)
 
     async def _hardware_timer(self):
         while True:

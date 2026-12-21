@@ -39,9 +39,11 @@ class AppController(SoundFeedback):
         self.store.on_error = self.saveFailed.emit
         self.saveFailed.connect(self._save_failed)
         self._closed = False
-        self.config_path = language_path
-        preferences = ConfigStore(language_path).data["preferences"]
+        config = ConfigStore(language_path)
+        self.config_path = config.path
+        preferences = config.data["preferences"]
         self.language, self.theme = preferences["language"], preferences["theme"]
+        self._preferences_signature = self._config_signature()
         self.library = self.create_library(app) if app != "browser" else None
         self.window = None
         self.inputs = None
@@ -76,12 +78,26 @@ class AppController(SoundFeedback):
         self.publish()
 
     def poll(self):
-        preferences = ConfigStore(self.config_path).data["preferences"]
-        if (preferences["language"], preferences["theme"]) != (self.language, self.theme):
-            self.language, self.theme = preferences["language"], preferences["theme"]
-            self.publish()
+        signature = self._config_signature()
+        if signature == self._preferences_signature:
+            preferences = None
+        else:
+            preferences = ConfigStore(self.config_path).data["preferences"]
+            self._preferences_signature = signature
+        if preferences is not None:
+            changed = (preferences["language"], preferences["theme"]) != (self.language, self.theme)
+            if changed:
+                self.language, self.theme = preferences["language"], preferences["theme"]
+                self.publish()
         if self.library:
             self.library.check_sources()
+
+    def _config_signature(self):
+        try:
+            stat = Path(self.config_path).stat()
+        except OSError:
+            return None
+        return stat.st_mtime_ns, stat.st_size
 
     def tabs(self):
         return [tr(Msg.LIBRARY), tr(Msg.FOLDERS)]
@@ -108,7 +124,7 @@ class AppController(SoundFeedback):
         self._row_revision += 1
         self.publish()
 
-    def _view_rows(self):
+    def _view_rows(self, rows=None):
         library = self.library
         key = (self._row_revision, id(library.items) if library else 0,
                len(library.items) if library else 0,
@@ -118,22 +134,29 @@ class AppController(SoundFeedback):
                id(getattr(self, 'catalog', None)), getattr(library, 'root_id', ''),
                tuple(self.store.data['recent']), tuple(self.store.data['favorites']),
                tuple(self.queue.items) if hasattr(self, 'queue') else ())
+        # Full diagnostics supply fresh rows on every read. Only a view
+        # change needs selection reconciliation and a Qt model update.
         if key != self._card_key:
-            self._reconcile_rows(self.rows())
+            self._reconcile_rows(self.rows() if rows is None else rows)
             self._card_model.set_entries(self._rows, self.language)
             self._card_key = key
-        return self._rows
+        return self._rows if rows is None else rows
 
     def _reconcile_rows(self, rows):
-        previous_index = next((i for i, row in enumerate(self._rows) if row["id"] == self.selected), 0)
-        if self.selected not in {row["id"] for row in rows}:
+        # CardListModel retains the first index for each row ID.  Reuse it
+        # instead of scanning the previous list, then build the new ID set in
+        # the single pass required to validate selection.
+        previous_index = self._card_model.by_id.get(self.selected, 0)
+        row_ids = {row["id"] for row in rows}
+        if self.selected not in row_ids:
             self.selected = rows[min(previous_index, len(rows) - 1)]["id"] if rows else ""
         self._rows = rows
 
     def snapshot(self, compact=False):
-        rows = self._view_rows() if compact else self.rows()
-        if not compact:
-            self._view_rows()
+        # `_view_rows()` reconciles selection and refreshes the shared model.
+        # Calling `rows()` first for a full diagnostic snapshot used to build
+        # the same potentially large list twice before serializing it.
+        rows = self._view_rows() if compact else self._view_rows(self.rows())
         active = self.menus[-1] if self.menus else {}
         menu = {key: value for key, value in active.items() if key not in ("submit", "pickerParent", "refresh")}
         if menu.get("secret"):

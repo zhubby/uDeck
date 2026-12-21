@@ -5,6 +5,7 @@
 """
 
 import sqlite3
+from collections import OrderedDict
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Qt, QTimer, Signal
@@ -48,10 +49,13 @@ _ENTITIES = {
 
 
 class Transcript(QAbstractListModel):
+    cache_limit = 1024
+
     def __init__(self, parent):
         super().__init__(parent)
         self.rows = []
         self.language = getattr(parent.parent(), "language", "en")
+        self._rendered = OrderedDict()
 
     def roleNames(self):
         return {key: name for key, (_, name, _) in _ROLES.items()}
@@ -63,11 +67,23 @@ class Transcript(QAbstractListModel):
         if role not in _ROLES or not index.isValid() or index.row() >= len(self.rows):
             return None
         field, _, default = _ROLES[role]
-        return render(self.rows[index.row()].get(field, default), self.language)
+        row = self.rows[index.row()]
+        key = (id(row), field)
+        value = self._rendered.get(key)
+        if value is None:
+            value = render(row.get(field, default), self.language)
+            self._rendered[key] = value
+            self._rendered.move_to_end(key)
+            if len(self._rendered) > self.cache_limit:
+                self._rendered.popitem(last=False)
+        else:
+            self._rendered.move_to_end(key)
+        return value
 
     def reset(self, rows):
         self.beginResetModel()
         self.rows = rows
+        self._rendered.clear()
         self.endResetModel()
 
     def append(self, row):
@@ -78,6 +94,10 @@ class Transcript(QAbstractListModel):
         return index
 
     def redraw(self, index):
+        if 0 <= index < len(self.rows):
+            row_id = id(self.rows[index])
+            for key in [key for key in self._rendered if key[0] == row_id]:
+                self._rendered.pop(key, None)
         model_index = self.index(index, 0)
         self.dataChanged.emit(model_index, model_index, list(_ROLES))
 
@@ -85,10 +105,15 @@ class Transcript(QAbstractListModel):
         if language == self.language:
             return
         self.language = language
+        self._rendered.clear()
         if self.rows:
             self.dataChanged.emit(self.index(0, 0), self.index(len(self.rows) - 1, 0), list(_ROLES))
 
     def remove(self, index):
+        if 0 <= index < len(self.rows):
+            row_id = id(self.rows[index])
+            for key in [key for key in self._rendered if key[0] == row_id]:
+                self._rendered.pop(key, None)
         self.beginRemoveRows(QModelIndex(), index, index)
         self.rows.pop(index)
         self.endRemoveRows()

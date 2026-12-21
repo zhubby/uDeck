@@ -90,10 +90,17 @@ APT 依赖由 debian/control 与目标镜像解析，不由 uv.lock 固定。
 
 | 工具 | 用途 |
 | --- | --- |
+| [tools/benchmark-performance-matrix.py](../../tools/benchmark-performance-matrix.py) | 使用合成数据测量目录扫描、Files 查询、Console 进程采样、应用快照与 Qt 列表缓存 |
 | `tools/measure-shell.py` | 桌面 CPU、内存和事件循环采样 |
 | `tools/verify-windows.py` | 创建并验证自身 Wayland/Xwayland 测试窗口 |
 | `tools/measure-motion.py` | 内容呈现与动效测量 |
 | `tools/terminal-acceptance` | 已安装终端身份与资源采样 |
+
+以下命令生成本地基准报告，记录各项的中位数和第 95 百分位耗时。测试范围不包括 QML 解析与渲染。
+
+```sh
+rtk env QT_QPA_PLATFORM=offscreen uv run --locked --extra dev python tools/benchmark-performance-matrix.py --output artifacts/performance-matrix.json
+```
 
 参数以各工具 `--help` 为准。
 操作图形窗口前保存工作并确认目标会话。
@@ -104,8 +111,6 @@ APT 依赖由 debian/control 与目标镜像解析，不由 uv.lock 固定。
 ## 文档边界
 
 当前文档入口为[文档索引](../README.md)。
-业务文件保持 INPUT/OUTPUT/POS 头，文件变化同步所属 AGENTS.md。
+接口、职责或验收条件变化时，更新受影响的说明。目录索引用于导航，可按行为组织。
 产品设计与技术说明直接更新稳定文件，不新增按日期拆分的发布流水。
 许可证、上游固定版本和正式截图来源随资源保留。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md

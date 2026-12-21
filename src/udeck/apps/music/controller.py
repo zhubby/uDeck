@@ -20,6 +20,7 @@ class MusicController(MediaController):
 
     def __init__(self, directory=None, language_path=None):
         super().__init__("music", directory, language_path)
+        self._album_ids = {}
         self._lyrics = {"timed": False, "lines": []}
         preferences = self.store.data["preferences"]
         volume = preferences.get("playbackVolume", 80)
@@ -85,11 +86,11 @@ class MusicController(MediaController):
     def rows(self):
         rows = super().rows()
         if self.page == "album":
-            return [r for r in rows if self.album_id(r) == self.album]
+            return [r for r in rows if self._album_id(r) == self.album]
         if self.tab == 0:
             groups = {}
             for row in rows:
-                key = self.album_id(row)
+                key = self._album_id(row)
                 if key not in groups:
                     groups[key] = {**row, "id": key, "title": row["album"], "kind": "album",
                                    "subtitle": row["artist"] or Path(row["folder"]).name, "tracks": 0}
@@ -104,6 +105,7 @@ class MusicController(MediaController):
         return rows
 
     def _library_changed(self):
+        self._album_ids.clear()
         if self.current:
             track = next((item for item in self.library.items if item["id"] == self.current["id"]), None)
             if track:
@@ -157,6 +159,16 @@ class MusicController(MediaController):
         return "album:" + hashlib.sha256((item["album"] + "|" + item["artist"]
                                            + "|" + item["folder"]).encode()).hexdigest()
 
+    def _album_id(self, item):
+        identifier = item.get("id")
+        if identifier is None:
+            return self.album_id(item)
+        key = self._album_ids.get(identifier)
+        if key is None:
+            key = self.album_id(item)
+            self._album_ids[identifier] = key
+        return key
+
     def activate(self, row):
         if row.get("kind") == "album":
             self.enter("album")
@@ -175,7 +187,7 @@ class MusicController(MediaController):
     def enqueue(self):
         row = next((r for r in self.rows() if r["id"] == self.selected), None)
         if row and row.get("kind") == "album":
-            ids = [i["id"] for i in self.library.items if self.album_id(i) == row["id"]]
+            ids = [i["id"] for i in self.library.items if self._album_id(i) == row["id"]]
         else:
             ids = [self.library.require(self.selected)["id"]]
         self.queue.append(ids)

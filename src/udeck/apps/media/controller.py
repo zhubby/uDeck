@@ -117,10 +117,11 @@ class MediaController(AppController):
         super().poll()
         self.save_position()
         self.inactive += 1
-        self.update_controls()
+        controls_changed = self.update_controls()
         if self.inactive % 5 == 0:
             self.attempt(self.persist)
-        self.publish()
+        if controls_changed:
+            self.publish()
 
     def extra_state(self):
         return {"media": self.media.snapshot(), "control": self.controls,
@@ -231,7 +232,7 @@ class MediaController(AppController):
         self.play(self.library.require(identifier))
 
     def update_controls(self):
-        pass
+        return False
 
     def prepare_play(self, item, seconds, queued):
         pass

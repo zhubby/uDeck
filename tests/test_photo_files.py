@@ -9,7 +9,7 @@ import os
 import pytest
 
 from udeck.apps.common.library import DEFAULT_FOLDERS, EXTENSIONS, Source
-from udeck.apps.photo.files import open_verified, ordered, photo_item, photo_source
+from udeck.apps.photo.files import directory_fd, open_verified, ordered, photo_item, photo_source
 
 
 def test_order_version_and_focus(tmp_path):
@@ -54,3 +54,22 @@ def test_changed_while_reading(tmp_path):
     row = photo_item(photo_source(tmp_path), path)
     with pytest.raises((ValueError, OSError)), open_verified(row):
         path.write_bytes(b"changed")
+
+
+@pytest.mark.parametrize("reuse_root", [False, True])
+@pytest.mark.parametrize("replacement", ["directory", "symlink"])
+def test_parent_replaced_while_reading(tmp_path, reuse_root, replacement):
+    album = tmp_path / "album"
+    album.mkdir()
+    path = album / "img.jpg"
+    path.write_bytes(b"original")
+    row = photo_item(photo_source(tmp_path), path)
+    with directory_fd(tmp_path) as root:
+        with pytest.raises((ValueError, OSError)), open_verified(row, root if reuse_root else None) as stream:
+            assert stream.read() == b"original"
+            moved = album.rename(tmp_path / "moved")
+            if replacement == "symlink":
+                album.symlink_to(moved, target_is_directory=True)
+            else:
+                album.mkdir()
+                path.write_bytes(b"replacement")

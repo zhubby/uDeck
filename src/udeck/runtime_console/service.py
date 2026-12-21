@@ -10,6 +10,7 @@ import os
 import signal
 import sys
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal
@@ -277,11 +278,12 @@ class RuntimeConsole(QObject):
 
     def _rebuild(self):
         aliases = {}
+        window_app_counts = Counter(window.get("appId", "") for window in self.windows)
         for app, info in self.infos.items():
             members = {identity.pid for identity in self.metrics.get(app, {}).get("members", [])}
             for related in info.get("relatedWindows", []):
                 if (isinstance(related, dict) and related.get("pid") in members
-                        and sum(w.get("appId") == related.get("appId") for w in self.windows) == 1):
+                        and window_app_counts.get(related.get("appId"), 0) == 1):
                     aliases[related.get("appId")] = app
         self.aliases = aliases
         groups = {}

@@ -53,7 +53,10 @@ class VideoController(MediaController):
     def update_controls(self):
         if (self.page == "player" and self.inactive >= 5
                 and self.media.snapshot()["playing"] and not self.menus and not self.pointer_pressed):
-            self.controls_visible = False
+            if self.controls_visible:
+                self.controls_visible = False
+                return True
+        return False
 
     @Slot(bool)
     def pointerPressed(self, pressed):

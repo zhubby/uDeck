@@ -84,8 +84,17 @@ class ReaderController(AppController):
         rows = super().rows()
         if self.tab == 0:
             order = self.store.data["recent"]
-            rows = [row for row in rows if row["id"] in order]
-            rows.sort(key=lambda row: order.index(row["id"]))
+            # ``list.index`` inside the sort key made the recent view O(n²).
+            # Grouping rows by ID and consuming the persisted order keeps the
+            # result linear while retaining duplicate rows and first-ID order.
+            by_id = {}
+            for row in rows:
+                by_id.setdefault(row["id"], []).append(row)
+            rows = []
+            for identifier in order:
+                grouped = by_id.pop(identifier, None)
+                if grouped:
+                    rows.extend(grouped)
         for row in rows:
             position = self.store.data["positions"].get(row["id"], {})
             row["progress"] = position.get("fraction", 0) if isinstance(position, dict) else 0

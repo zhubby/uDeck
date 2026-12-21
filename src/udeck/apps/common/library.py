@@ -89,45 +89,94 @@ def scan(source, app, cancelled=lambda: False, metadata=False, cache=None, *, co
     root = Path(source.path)
     if not source.available():
         raise OSError(tr(Msg.SOURCE_DISCONNECTED))
-    for directory, folders, files in os.walk(root, followlinks=False):
-        folders[:] = sorted(x for x in folders if not x.startswith(".")
-                            and not (Path(directory) / x).is_symlink())
-        for name in sorted(files):
-            if cancelled():
-                return []
-            path = Path(directory) / name
-            if path.suffix.lower() not in EXTENSIONS[app] or path.is_symlink():
-                continue
+    extensions = EXTENSIONS[app]
+
+    def visit(directory):
+        """Yield regular supported files while retaining os.walk ordering.
+
+        ``DirEntry`` keeps the directory lookup and file type information
+        together. The old Path-based walk repeated a stat for every item and
+        up to four more stats while looking for an adjacent cover image.
+        Files are yielded before child directories, matching os.walk's
+        ordering and preserving the 20,000-item cutoff behavior.
+        """
+        try:
+            with os.scandir(directory) as iterator:
+                entries = sorted(iterator, key=lambda entry: entry.name)
+        except OSError:
+            return
+
+        names = {entry.name: entry for entry in entries}
+        files, folders = [], []
+        for entry in entries:
             try:
+                if entry.is_symlink():
+                    continue
+                if entry.is_file(follow_symlinks=False):
+                    files.append(entry)
+                elif not entry.name.startswith(".") and entry.is_dir(follow_symlinks=False):
+                    folders.append(entry)
+            except OSError:
+                continue
+
+        for entry in files:
+            if cancelled():
+                raise InterruptedError
+            suffix = Path(entry.name).suffix.lower()
+            if suffix not in extensions:
+                continue
+            path = Path(directory) / entry.name
+            try:
+                file_stat = entry.stat(follow_symlinks=False)
                 relative = str(path.relative_to(root))
-                stat = path.stat()
-                cached = cache.get(str(path), {})
-                unchanged = cached.get("stamp") == [stat.st_size, stat.st_mtime_ns]
+                path_string = str(path)
+                cached = cache.get(path_string, {})
+                unchanged = cached.get("stamp") == [file_stat.st_size, file_stat.st_mtime_ns]
                 digest = cached["fingerprint"] if unchanged else fingerprint(path, cancelled)
                 identifier = hashlib.sha256(f"{source.id}/{relative}/{digest}".encode()).hexdigest()
                 info = cached.get("metadata", {}) if unchanged else {}
                 if metadata and app in ("music", "video") and (not info or (app == "music" and "streams" not in info)):
                     info = probe(path, attached_pictures=app == "music") or info
                 tags = {k.lower(): v for k, v in info.get("format", {}).get("tags", {}).items()}
-                cover = next((p for p in (path.with_suffix(".jpg"), path.with_suffix(".png"),
-                             path.parent / "cover.jpg", path.parent / "folder.jpg") if p.is_file() and not p.is_symlink()), None)
+                parent = path.parent
+                cover_names = (path.with_suffix(".jpg").name, path.with_suffix(".png").name,
+                               "cover.jpg", "folder.jpg")
+                cover_entry = next((names.get(name) for name in cover_names
+                                    if (names.get(name) is not None
+                                        and not names[name].is_symlink()
+                                        and names[name].is_file(follow_symlinks=False))), None)
+                cover = parent / cover_entry.name if cover_entry is not None else None
                 if cover is None and covers is not None:
                     cached_cover = covers / (digest + ".jpg")
                     if cached_cover.is_file():
                         cover = cached_cover
-                items.append({"id": identifier, "sourceId": source.id, "path": str(path),
+                items.append({"id": identifier, "sourceId": source.id, "path": path_string,
                               "relative": relative, "fingerprint": digest,
-                              "stamp": [stat.st_size, stat.st_mtime_ns], "metadata": info,
+                              "stamp": [file_stat.st_size, file_stat.st_mtime_ns], "metadata": info,
                               "title": tags.get("title") or path.stem, "artist": tags.get("artist", ""),
-                              "album": tags.get("album") or path.parent.name,
-                              "folder": str(path.parent), "format": path.suffix[1:].upper(),
-                              "platform": PLATFORMS.get(path.suffix.lower(), ""),
+                              "album": tags.get("album") or parent.name,
+                              "folder": str(parent), "format": suffix[1:].upper(),
+                              "platform": PLATFORMS.get(suffix, ""),
                               "cover": cover.as_uri() if cover else "",
                               "duration": float(info.get("format", {}).get("duration", 0) or 0)})
             except (OSError, ValueError):
                 continue
             if len(items) >= 20000:
-                return items
+                return True
+
+        for entry in folders:
+            if cancelled():
+                raise InterruptedError
+            if len(items) >= 20000:
+                return True
+            if visit(Path(directory) / entry.name):
+                return True
+        return False
+
+    try:
+        visit(root)
+    except InterruptedError:
+        return []
     if not source.available():
         raise OSError(tr(Msg.SOURCE_DISCONNECTED))
     return sorted(items, key=lambda x: (x["album"].casefold(), x["relative"].casefold()))

@@ -18,6 +18,7 @@ from udeck.apps.browser.controller import address_url
 from udeck.apps.common.library import ScanTask, Source, scan
 from udeck.apps.common.state import AppState, PlayQueue
 from udeck.apps.music.controller import MusicController
+from udeck.apps.reader.controller import ReaderController
 
 
 def test_atomic_state_preserves_old_file_on_failed_replace(tmp_path, monkeypatch):
@@ -31,6 +32,36 @@ def test_atomic_state_preserves_old_file_on_failed_replace(tmp_path, monkeypatch
         state.save()
     assert state.path.read_bytes() == old
     assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_reader_recent_rows_preserve_saved_order_for_large_libraries(tmp_path):
+    controller = ReaderController(tmp_path, tmp_path / "settings.json")
+    try:
+        controller.library.items = [
+            {"id": str(index), "sourceId": "books", "title": str(index), "format": "PDF",
+             "folder": "/books", "path": f"/books/{index}.pdf", "stamp": [1, index]}
+            for index in range(1000)
+        ]
+        controller.store.data["recent"] = [str(index) for index in range(999, -1, -1)]
+        controller.tab = 0
+        rows = controller.rows()
+        assert [row["id"] for row in rows[:4]] == ["999", "998", "997", "996"]
+        assert [row["id"] for row in rows[-4:]] == ["3", "2", "1", "0"]
+    finally:
+        controller.close()
+
+
+def test_music_album_id_cache_reuses_stable_identity(tmp_path):
+    controller = MusicController(tmp_path, tmp_path / "settings.json")
+    try:
+        item = {"id": "track", "album": "Album", "artist": "Artist", "folder": "/music"}
+        first = controller._album_id(item)
+        item["album"] = "Changed"
+        assert controller._album_id(item) == first
+        controller._library_changed()
+        assert controller._album_id(item) != first
+    finally:
+        controller.close()
 
 
 def test_library_identity_is_per_source_content_and_not_scan_order(tmp_path):
@@ -57,6 +88,17 @@ def test_scan_does_not_escape_source_or_follow_symlinks_and_can_cancel(tmp_path)
     assert scan(Source.create(root), "reader") == []
     (root / "real.txt").write_text("book")
     assert scan(Source.create(root), "reader", cancelled=lambda: True) == []
+
+
+def test_scan_skips_symlinked_primary_cover_and_uses_next_cover(tmp_path):
+    book = tmp_path / "book.txt"
+    book.write_text("book")
+    outside = tmp_path / "outside.jpg"
+    outside.write_bytes(b"outside")
+    (tmp_path / "book.jpg").symlink_to(outside)
+    (tmp_path / "book.png").write_bytes(b"sidecar")
+    item = scan(Source.create(tmp_path), "reader")[0]
+    assert item["cover"] == (tmp_path / "book.png").as_uri()
 
 
 def test_source_replacement_at_same_path_is_not_the_original_mount(tmp_path):
