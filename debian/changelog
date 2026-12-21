@@ -1,3 +1,13 @@
+udeck (1.2.2) unstable; urgency=medium
+
+  * Reduce repeated work when scanning photos and media libraries.
+  * Speed up large directory listings, file queries and process sampling.
+  * Limit rendered list caches and avoid redundant desktop and player updates.
+  * Refresh thumbnails as they arrive and revalidate photo paths after reads.
+  * Add repeatable benchmarks for libraries, Files, Console and Qt models.
+
+ -- uDeck Project <zhubby@users.noreply.github.com>  Mon, 21 Dec 2026 02:23:38 +0000
+
 udeck (1.2.1) unstable; urgency=medium
 
   * Discard partial trackball reports when focus, window ownership or output changes.
