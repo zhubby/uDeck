@@ -1,5 +1,4 @@
 # packaging/
-> L2 | Parent: ../AGENTS.md
 
 bin/: 已安装命令包装与独立会话入口。
 apps/: 独立应用的桌面注册、图标与许可证。Photo 使用单文件入口。
@@ -29,5 +28,3 @@ io.github.zhubby.uDeck.Smb.policy: Samba Polkit 授权策略。
 
 监督器按 60 秒滚动窗口限制三次崩溃。
 正常退出与会话终止不重启桌面。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md

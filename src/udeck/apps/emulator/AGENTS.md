@@ -1,7 +1,4 @@
 # emulator/
-> L2 | Parent: ../../../../AGENTS.md
-
-成员清单：
 
 __init__.py: Python 包入口。
 browser.py: 列表与游戏浏览状态，向控制器提供导航行为。
@@ -19,7 +16,7 @@ save_management.py: 原生存档、历史、同步与内置配置限制提示。
 services.py: 核心检查与启动预检的后台任务。
 settings.py: 模拟器目录、核心与预览偏好交互。
 thumbnails.py: 单项封面查找、单轮目录索引、下载、校验与取消。
-qml/: 按游戏身份保留封面的详情视图。见该目录 AGENTS.md。
+qml/: 按游戏身份保留封面的详情视图。
 resources/: 平台、数据库和图标的固定资源。
 
 控制器连接原生进程信号与共享应用界面。
@@ -38,5 +35,3 @@ resources/: 平台、数据库和图标的固定资源。
 批量刷新和下载准备复用单轮目录索引。
 索引拒绝符号链接，不跨刷新保存缺失结果。
 显式封面刷新使旧快照失效，后台补读后发布。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md

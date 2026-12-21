@@ -1,5 +1,4 @@
 # src/udeck/
-> L2 | Parent: ../../AGENTS.md
 
 __init__.py: 唯一版本源；桌面、独立应用和 setuptools 共用。
 app_routing.py: 内置应用白名单、稳定身份和 D-Bus 路径。
@@ -81,5 +80,3 @@ wifi.py: Wi-Fi 身份、状态和错误文案。
 wifi_backend.py: NetworkManager 读取与设备绑定配置。
 wifi_controller.py: Wi-Fi 菜单及稳定网络选择。
 windows.py: 合成器窗口发现、激活确认、内置边界与按进程身份的引擎授权。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md

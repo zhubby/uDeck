@@ -1,5 +1,4 @@
 # agent/
-> L2 | Parent: ../AGENTS.md
 
 __init__.py: Agent 应用包。
 acp.py: ACP v1 握手、逐行 JSON-RPC、双向请求取消与进程组回收。
@@ -20,5 +19,3 @@ sessions.py: SQLite 会话索引、消息历史与回放去重。
 timeline.py: 仅输出正式聊天、待确认操作和失败提示；动态活动随正式回复收起。
 terminal_auth.py: 向发起认证的会话回传终端命令退出码。
 qml/: 会话及 Agent 管理界面。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md

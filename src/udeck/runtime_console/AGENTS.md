@@ -1,7 +1,4 @@
 # runtime_console/
-> L2 | Parent: ../../../AGENTS.md
-
-成员清单：
 
 __init__.py: Console 运行服务包入口。
 processes.py: proc 快照、仅对归属进程读取的 PSS/RSS/独占内存与 pidfd 终止。
@@ -20,5 +17,3 @@ proc 启动时刻验证 PID 身份。
 详情按应用标识刷新；退出后禁用操作。
 强制终止确认固定点击时的进程身份。
 正常退出先调用原生接口；旧应用回退窗口关闭。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md

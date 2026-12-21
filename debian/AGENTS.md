@@ -1,7 +1,4 @@
 # debian/
-> L2 | Parent: ../AGENTS.md
-
-成员清单：
 
 changelog: Debian 包版本与变更记录。
 control: arm64 构建与运行依赖，含 Photo 的 Qt 图像格式插件。
@@ -18,5 +15,3 @@ source/: Debian 原生源码格式与归档排除规则。
 
 Python 模块清单必须覆盖 src/udeck 的全部包。
 tests/test_release.py 校验模块安装路径。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md

@@ -1,7 +1,7 @@
 # uDeck 文档
 
 这里描述当前产品和源码契约。
-按日期记录的旧计划、发布流水和验收附件由 Git 历史追溯。
+历史发布流水和验收附件由 Git 历史追溯。
 文档中的检查步骤不代表当前设备已经通过验收。
 
 ## 使用与维护
@@ -26,7 +26,7 @@
 - [品牌标识](design/branding/README.md)：正式 Logo 与主题配色。
 - [动效与响应](motion/README.md)：短过渡、输入连续性和后台负载约束。
 
-## 待实现设计
+## Photo 设计与验收参考
 
 - [Photo 照片查看器](superpowers/specs/2026-12-15-photo-design.md) 说明图库、手柄浏览和 Files 临时打开行为。
 - [Photo 实施计划](superpowers/plans/2026-12-15-photo.md) 列出任务依赖、回归用例和设备验收步骤。
@@ -41,9 +41,7 @@
 ## 文档维护
 
 功能说明使用稳定文件名，并随实现更新。
-跨模块规则由架构文档说明，模块文件清单由各级 `AGENTS.md` 说明。
+跨模块规则见架构文档，模块入口和局部约束见相应目录的 `AGENTS.md`。
 许可证、上游固定版本和正式截图的来源记录随资源保留。
 构建身份、测试日志和设备采样写入本次 `artifacts/` 目录。
 不要用旧测试数字或旧设备状态描述当前验收结果。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md

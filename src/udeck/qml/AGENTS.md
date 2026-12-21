@@ -1,7 +1,4 @@
 # qml/
-> L2 | Parent: ../../../AGENTS.md
-
-成员清单：
 
 SelectionViewport.qml: 安全区滚动、选择变更即时停止旧目标与隐藏停止。
 
@@ -36,5 +33,3 @@ ThemePalette.qml: 共享主题令牌和 Qt 控件色板。
 WirelessStatusIcon.qml: 无线状态绘制。
 DesktopHeader.qml: 桌面和内置应用共用品牌、设备名和状态栏布局。
 SystemStatusBar.qml: 绘制输入法、无线、电池和时间，报告固定状态宽度。
-
-[PROTOCOL]: Update this header on change, then check AGENTS.md
