@@ -81,7 +81,14 @@ raise SystemExit(supervise([sys.executable, {str(worker)!r}], delay=.01,
 def test_term_stops_private_desktop_without_restarting_and_restores(tmp_path):
     ready = tmp_path / 'pid'
     restored = tmp_path / 'restored'
-    worker = f"import os,time,pathlib;pathlib.Path({str(ready)!r}).write_text(str(os.getpid()));time.sleep(30)"
+    worker = f"""
+import os, pathlib, time
+ready = pathlib.Path({str(ready)!r})
+pending = ready.with_suffix('.tmp')
+pending.write_text(str(os.getpid()))
+pending.replace(ready)
+time.sleep(30)
+"""
     code = f"""
 import pathlib, sys
 from udeck.session_supervisor import supervise
