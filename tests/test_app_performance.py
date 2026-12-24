@@ -232,6 +232,36 @@ def test_index_edits_survive_sync_save_and_explicit_background_replacement(tmp_p
     assert AppState('reader', tmp_path).data['index'][0]['title'] == 'Updated scan'
 
 
+def test_unchanged_index_snapshot_is_reused_until_an_in_place_edit(tmp_path):
+    state = AppState('reader', tmp_path)
+    state.data['index'] = [{'id': 'book', 'title': 'Before'}]
+
+    first = state._snapshot(check_index=True)
+    second = state._snapshot(check_index=True)
+    assert second[1] == first[1]
+    assert second[2] is first[2]
+
+    state.data['index'][0]['title'] = 'Edited in place'
+    changed = state._snapshot(check_index=True)
+    assert changed[1] == first[1] + 1
+    assert changed[2] is not first[2]
+    assert changed[2][0]['title'] == 'Edited in place'
+
+
+def test_unchanged_runtime_snapshot_is_reused_until_an_in_place_edit(tmp_path):
+    state = AppState('reader', tmp_path)
+    state.data['positions']['book'] = {'fraction': .25}
+
+    first = state._snapshot(check_index=True)
+    second = state._snapshot(check_index=True)
+    assert second[0]['positions'] is first[0]['positions']
+
+    state.data['positions']['book']['fraction'] = .75
+    changed = state._snapshot(check_index=True)
+    assert changed[0]['positions'] is not first[0]['positions']
+    assert changed[0]['positions'] == {'book': {'fraction': .75}}
+
+
 def test_background_writer_recovers_after_serialization_and_error_callback_failure(tmp_path):
     state = AppState('music', tmp_path, background=True)
 

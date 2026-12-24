@@ -1,4 +1,5 @@
 import re
+from functools import lru_cache
 from pathlib import Path
 
 FILE_ICON_PREFIX = "udeck-file-"
@@ -203,6 +204,7 @@ MIME_GROUPS = {
 MIME_TYPES = {mime: category for category, types in MIME_GROUPS.items() for mime in types.split()}
 
 
+@lru_cache(maxsize=4096)
 def file_icon(name, mime="", directory=False):
     if directory:
         return FILE_ICON_PREFIX + "folder"

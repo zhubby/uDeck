@@ -40,44 +40,57 @@ class Snapshot:
 
 
 def read_process(pid, proc=Path("/proc"), *, page_size=None):
-    directory = Path(proc) / str(pid)
-    text = (directory / "stat").read_text()
-    fields = text[text.rindex(")") + 2:].split()
-    return Process(Identity(int(pid), int(fields[19])), int(fields[1]), directory.stat().st_uid,
-                   int(fields[11]) + int(fields[12]), max(0, int(fields[21])) * (page_size or os.sysconf("SC_PAGE_SIZE")),
-                   fields[0])
+    directory = os.path.join(os.fspath(proc), str(pid))
+    with open(os.path.join(directory, "stat")) as stream:
+        text = stream.read()
+    # Only fields through rss are needed for identity and resource metrics.
+    fields = text[text.rindex(")") + 2:].split(None, 22)
+    return Process(Identity(int(pid), int(fields[19])), int(fields[1]), os.stat(directory).st_uid,
+                   int(fields[11]) + int(fields[12]),
+                   max(0, int(fields[21])) * (page_size or os.sysconf("SC_PAGE_SIZE")), fields[0])
 
 
 def read_snapshot(proc=Path("/proc"), *, ticks_per_second=None, page_size=None):
-    proc = Path(proc)
-    counters = [int(value) for value in (proc / "stat").read_text().splitlines()[0].split()[1:9]]
+    # Keep the root as a string while enumerating.  ``Path`` allocation and
+    # ``Path.read_text`` add measurable overhead when a host has thousands of
+    # processes, while procfs entries are already represented by strings from
+    # ``os.scandir``.
+    proc = os.fspath(proc)
+    root = Path(proc)
+    counters = [int(value) for value in (root / "stat").read_text().splitlines()[0].split()[1:9]]
     if len(counters) < 4:
         raise ValueError("Invalid CPU counters")
     memory = {}
-    for line in (proc / "meminfo").read_text().splitlines():
+    for line in (root / "meminfo").read_text().splitlines():
         name, _, value = line.partition(":")
         if name in ("MemTotal", "MemAvailable"):
             memory[name] = int(value.split()[0]) * 1024
+    effective_page_size = page_size or os.sysconf("SC_PAGE_SIZE")
     processes = {}
     with os.scandir(proc) as entries:
         for entry in entries:
             try:
                 if not entry.name.isdigit() or not entry.is_dir(follow_symlinks=False):
                     continue
-                directory = Path(entry.path)
-                text = (directory / "stat").read_text()
-                fields = text[text.rindex(")") + 2:].split()
+                with open(entry.path + "/stat") as stream:
+                    text = stream.read()
+                # The snapshot only needs fields through rss (field 24 in
+                # procfs).  Keep the tail grouped instead of tokenizing every
+                # remaining stat field.  The command name is handled by
+                # rindex because it may contain a closing parenthesis.
+                fields = text[text.rindex(")") + 2:].split(None, 22)
                 value = Process(Identity(int(entry.name), int(fields[19])), int(fields[1]),
                                 entry.stat(follow_symlinks=False).st_uid,
                                 int(fields[11]) + int(fields[12]),
-                                max(0, int(fields[21])) * (page_size or os.sysconf("SC_PAGE_SIZE")),
+                                max(0, int(fields[21])) * effective_page_size,
                                 fields[0])
                 processes[value.identity.pid] = value
             except (OSError, ValueError, IndexError):
                 continue
+    effective_ticks_per_second = ticks_per_second or os.sysconf("SC_CLK_TCK")
     return Snapshot(processes, sum(counters), counters[3] + (counters[4] if len(counters) > 4 else 0),
-                    float((proc / "uptime").read_text().split()[0]), memory.get("MemTotal", 0),
-                    memory.get("MemAvailable", 0), ticks_per_second or os.sysconf("SC_CLK_TCK"))
+                    float((root / "uptime").read_text().split()[0]), memory.get("MemTotal", 0),
+                    memory.get("MemAvailable", 0), effective_ticks_per_second)
 
 
 def partition(snapshot, roots):
@@ -87,15 +100,37 @@ def partition(snapshot, roots):
     counts = Counter(identity.pid for identity in valid.values())
     owners = {identity.pid: key for key, identity in valid.items() if counts[identity.pid] == 1}
     groups = {key: [] for key in roots}
-    for process in snapshot.processes.values():
-        current, seen = process.identity.pid, set()
-        while current in snapshot.processes and current not in seen:
+    resolved = {}
+    missing = object()
+
+    def owner_for(pid):
+        """Resolve a process owner once and reuse the result for its descendants."""
+        path = []
+        seen = set()
+        current = pid
+        while True:
+            owner = resolved.get(current, missing)
+            if owner is not missing:
+                break
             if current in counts:
-                if current in owners:
-                    groups[owners[current]].append(process)
+                # A PID shared by multiple roots is deliberately unattributed.
+                owner = owners.get(current)
+                break
+            if current in seen or current not in snapshot.processes:
+                owner = None
                 break
             seen.add(current)
+            path.append(current)
             current = snapshot.processes[current].parent
+        resolved[current] = owner
+        for member in path:
+            resolved[member] = owner
+        return owner
+
+    for process in snapshot.processes.values():
+        owner = owner_for(process.identity.pid)
+        if owner is not None:
+            groups[owner].append(process)
     return groups
 
 

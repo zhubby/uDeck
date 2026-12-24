@@ -67,6 +67,7 @@ class PointerGuard(QObject):
             if self._pointer_candidate(path) is False:
                 continue
             device = None
+            grabbed = False
             try:
                 device = InputDevice(path)
                 fingerprint = f"{device.info.vendor:04x}:{device.info.product:04x}:{device.uniq}"
@@ -86,6 +87,7 @@ class PointerGuard(QObject):
                     errors.append(tr(Msg.VALUE0_RELEASE_THE_MOUSE_BUTTONS, value0=device.name))
                     continue
                 device.grab()
+                grabbed = True
                 monotonic = False
                 if built_in:
                     try:
@@ -101,10 +103,15 @@ class PointerGuard(QObject):
                                       "motion": [0, 0],
                                       "syncing": False}
                 device = None
-            except OSError as error:
+            except (OSError, RuntimeError, ValueError) as error:
                 errors.append(f"{path}: {error}")
             finally:
                 if device is not None:
+                    if grabbed:
+                        try:
+                            device.ungrab()
+                        except OSError:
+                            pass
                     device.close()
         self._report(errors)
 
@@ -198,7 +205,9 @@ class PointerGuard(QObject):
         return event.timestamp() if entry.get('monotonic') else time.monotonic()
 
     def _remove(self, path):
-        entry = self.devices.pop(path)
+        entry = self.devices.pop(path, None)
+        if entry is None:
+            return
         self._release_buttons(entry)
         entry["notifier"].setEnabled(False)
         entry["notifier"].deleteLater()

@@ -101,6 +101,39 @@ def test_scan_skips_symlinked_primary_cover_and_uses_next_cover(tmp_path):
     assert item["cover"] == (tmp_path / "book.png").as_uri()
 
 
+def test_scan_treats_malformed_cache_metadata_as_a_cache_miss(tmp_path, monkeypatch):
+    book = tmp_path / "book.txt"
+    book.write_text("book")
+    source = Source.create(tmp_path)
+    cache = {str(book): {"stamp": [book.stat().st_size, book.stat().st_mtime_ns],
+                         "fingerprint": None, "metadata": ["corrupt"]}}
+    item = scan(source, "reader", cache=cache)[0]
+    assert item["title"] == "book" and item["duration"] == 0
+
+    # A malformed media metadata tree should also be ignored without taking
+    # down the worker or producing a non-finite duration for QML.
+    media = tmp_path / "track.mp3"
+    media.write_bytes(b"audio")
+    monkeypatch.setattr("udeck.apps.common.library.probe",
+                        lambda *args, **kwargs: {"format": {"tags": [], "duration": "nan"}})
+    media_item = scan(source, "music", metadata=True)[0]
+    assert media_item["duration"] == 0.0 and media_item["title"] == "track"
+
+
+def test_scan_preserves_nested_unicode_paths_after_string_path_optimization(tmp_path):
+    folder = tmp_path / "章节 一"
+    folder.mkdir()
+    book = folder / "书 01.txt"
+    book.write_text("book")
+
+    item = scan(Source.create(tmp_path), "reader")[0]
+
+    assert item["path"] == str(book)
+    assert item["relative"] == str(Path("章节 一") / "书 01.txt")
+    assert item["folder"] == str(folder)
+    assert item["title"] == "书 01"
+
+
 def test_source_replacement_at_same_path_is_not_the_original_mount(tmp_path):
     root = tmp_path / "card"
     root.mkdir()

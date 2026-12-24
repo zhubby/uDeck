@@ -401,6 +401,19 @@ class SystemBackend(WifiBackend, QObject):
                 await process.wait()
             self.processes.discard(process)
 
+    async def _start_tracked_process(self, *arguments):
+        process = await asyncio.create_subprocess_exec(
+            *arguments, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        self.processes.add(process)
+
+        async def reap():
+            try:
+                await process.wait()
+            finally:
+                self.processes.discard(process)
+
+        self.loop.create_task(reap())
+
     async def refresh_audio(self):
         async with self.audio_refresh_lock:
             kinds = ("sinks", "sources", "cards")
@@ -600,8 +613,9 @@ class SystemBackend(WifiBackend, QObject):
         elif action == "lock":
             await self.command("swaylock", timeout=None)
         elif action == "blank":
-            process = await asyncio.create_subprocess_exec("swayidle", "-w", "timeout", "1", "wlopm --off '*'", "resume", "wlopm --on '*'; kill -TERM \"$PPID\"", stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
-            self.processes.add(process)
+            await self._start_tracked_process(
+                "swayidle", "-w", "timeout", "1", "wlopm --off '*'", "resume",
+                "wlopm --on '*'; kill -TERM \"$PPID\"")
         elif action == "refresh":
             await asyncio.gather(self.refresh_wifi(), self.refresh_bluetooth(), self.refresh_audio(), self.refresh_timezone())
             self.refresh_hardware()

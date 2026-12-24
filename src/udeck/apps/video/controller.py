@@ -5,6 +5,8 @@
 [PROTOCOL]: Update this header on change, then check AGENTS.md
 """
 
+import os
+import stat
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Slot
@@ -13,7 +15,7 @@ from PySide6.QtMultimedia import QMediaMetaData
 from udeck.apps.media.controller import MediaController, time_label
 from udeck.i18n import Msg, tr
 
-from .subtitles import EmbeddedSubtitles, parse_srt
+from .subtitles import MAX_BYTES, EmbeddedSubtitles, parse_srt
 
 
 class VideoController(MediaController):
@@ -214,15 +216,40 @@ class VideoController(MediaController):
         if not self.current:
             return
         self.library.require(self.current["id"])
-        paths = list(Path(self.current["path"]).parent.glob("*.srt"))
+        paths = [path for path in Path(self.current["path"]).parent.iterdir()
+                 if path.suffix.lower() == ".srt" and path.is_file() and not path.is_symlink()]
         self.menu(tr(Msg.EXTERNAL_SUBTITLES_SRT), [(p.name, lambda p=p: self.load_subtitles(p),
                                                  "", "", {"current": str(p) == self.external_name}) for p in paths])
 
     def load_subtitles(self, path):
         self.library.require(self.current["id"])
-        if path.stat().st_size > 4 * 1024 * 1024:
+        path = Path(path)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(tr(Msg.SUBTITLE_LOADING_FAILED_ERROR,
+                                error=tr(Msg.FILE_CHANGED_REFRESH_BEFORE_PREVIEWING)))
+        descriptor = None
+        try:
+            descriptor = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+            with os.fdopen(descriptor, "rb") as stream:
+                descriptor = None
+                metadata = os.fstat(stream.fileno())
+                if not stat.S_ISREG(metadata.st_mode):
+                    raise ValueError(tr(Msg.SUBTITLE_LOADING_FAILED_ERROR,
+                                        error=tr(Msg.FILE_CHANGED_REFRESH_BEFORE_PREVIEWING)))
+                if metadata.st_size > MAX_BYTES:
+                    raise ValueError(tr(Msg.SUBTITLE_FILE_EXCEEDS_4_MIB))
+                contents = stream.read(MAX_BYTES + 1)
+        except ValueError:
+            raise
+        except OSError as error:
+            raise ValueError(tr(Msg.SUBTITLE_LOADING_FAILED_ERROR,
+                                error=tr(Msg.FILE_CHANGED_REFRESH_BEFORE_PREVIEWING))) from error
+        finally:
+            if descriptor is not None:
+                os.close(descriptor)
+        if len(contents) > MAX_BYTES:
             raise ValueError(tr(Msg.SUBTITLE_FILE_EXCEEDS_4_MIB))
-        cues = parse_srt(path.read_text(encoding="utf-8-sig"))
+        cues = parse_srt(contents.decode("utf-8-sig"))
         if not cues:
             raise ValueError(tr(Msg.NO_VALID_SRT_CAPTIONS_FOUND))
         self.clear_subtitles()

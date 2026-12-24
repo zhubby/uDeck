@@ -212,6 +212,33 @@ def test_preferences_are_saved_and_validated(tmp_path):
                                           "theme": "classic", "uiSounds": True, "displayMode": "mirror"}
 
 
+def test_preferences_save_merges_unmodified_category_and_hidden_state(tmp_path):
+    path = tmp_path / "settings.json"
+    shell = ConfigStore(path)
+    app = ConfigStore(path)
+
+    app.data["preferences"]["category"] = "Game"
+    app.data["preferences"]["showHidden"] = True
+    app.save()
+    shell.data["favorites"].append("track")
+    shell.save()
+
+    saved = ConfigStore(path)
+    assert saved.data["favorites"] == ["track"]
+    assert saved.data["preferences"]["category"] == "Game"
+    assert saved.data["preferences"]["showHidden"] is True
+
+
+def test_preferences_save_preserves_local_field_deletion(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"version": 1, "preferences": {"category": "Games", "showHidden": True}}))
+    store = ConfigStore(path)
+    store.data["preferences"].pop("category")
+    store.save()
+    saved = json.loads(path.read_text())
+    assert "category" not in saved["preferences"]
+
+
 def test_dbus_activatable_desktop_entry_does_not_require_exec(tmp_path):
     (tmp_path / "org.example.DBusApp.desktop").write_text(
         "[Desktop Entry]\nType=Application\nName=DBus App\nDBusActivatable=true\n"

@@ -8,8 +8,10 @@
 import html
 import json
 import mimetypes
+import os
 import re
 import secrets
+import stat
 import threading
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,41 +22,64 @@ from udeck.apps.reader.mobi import MobiFile
 from udeck.i18n import Msg, tr
 
 
+def _open_book(path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_CLOEXEC | os.O_NONBLOCK
+                         | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError(tr(Msg.BOOK_CHANGED_REFRESH_THE_LIBRARY))
+        return os.fdopen(descriptor, "rb")
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
 class BookServer:
     def __init__(self, item, position, preferences):
         self.token = secrets.token_urlsafe(32)
         self.item, self.position, self.preferences = item, position, preferences
         self.archive = None
         self.mobi = None
+        self.book_stream = None
         self.text = None
         self.lock = threading.Lock()
         self.closed = False
         self.entries = {}
         path = Path(item["path"])
         if path.suffix.lower() == ".epub":
+            self.book_stream = _open_book(path)
+            ready = False
             try:
-                self.archive = zipfile.ZipFile(path)
+                self.archive = zipfile.ZipFile(self.book_stream)
+                infos = self.archive.infolist()
+                if len(infos) > 20000 or sum(i.file_size for i in infos) > 1024 * 1024 * 1024:
+                    raise ValueError(tr(Msg.EPUB_ARCHIVE_IS_TOO_LARGE))
+                for info in infos:
+                    name = info.filename
+                    if info.is_dir():
+                        continue
+                    if (name.startswith("/") or ".." in PurePosixPath(name).parts
+                            or "\\" in name or info.file_size > 64 * 1024 * 1024 or name in self.entries):
+                        raise ValueError(tr(Msg.INVALID_EPUB_ARCHIVE_ENTRY))
+                    self.entries[name] = info.file_size
+                ready = True
             except zipfile.BadZipFile as error:
                 raise ValueError(tr(Msg.INVALID_EPUB_ARCHIVE)) from error
-            infos = self.archive.infolist()
-            if len(infos) > 20000 or sum(i.file_size for i in infos) > 1024 * 1024 * 1024:
-                self.archive.close()
-                raise ValueError(tr(Msg.EPUB_ARCHIVE_IS_TOO_LARGE))
-            for info in infos:
-                name = info.filename
-                if info.is_dir():
-                    continue
-                if (name.startswith("/") or ".." in PurePosixPath(name).parts
-                        or "\\" in name or info.file_size > 64 * 1024 * 1024 or name in self.entries):
-                    self.archive.close()
-                    raise ValueError(tr(Msg.INVALID_EPUB_ARCHIVE_ENTRY))
-                self.entries[name] = info.file_size
+            finally:
+                if not ready:
+                    if self.archive is not None:
+                        self.archive.close()
+                        self.archive = None
+                    if self.book_stream is not None:
+                        self.book_stream.close()
+                        self.book_stream = None
         elif path.suffix.lower() == ".mobi":
             self.mobi = MobiFile(path, item.get("stamp"))
         else:
-            if path.stat().st_size > 64 * 1024 * 1024:
+            with _open_book(path) as stream:
+                raw = stream.read(64 * 1024 * 1024 + 1)
+            if len(raw) > 64 * 1024 * 1024:
                 raise ValueError(tr(Msg.TEXT_FILE_EXCEEDS_64_MIB))
-            raw = path.read_bytes()
             for encoding in ("utf-8-sig", "utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", "gb18030"):
                 try:
                     self.text = raw.decode(encoding)
@@ -149,6 +174,9 @@ class BookServer:
                 self.archive.close()
             if self.mobi:
                 self.mobi.close()
+            if self.book_stream:
+                self.book_stream.close()
+                self.book_stream = None
         # shutdown can wait on the serve loop; keep it off the UI thread.
         threading.Thread(target=self.server.shutdown, daemon=True).start()
         self.server.server_close()

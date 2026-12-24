@@ -44,6 +44,7 @@ class AppState:
         self._index_size = -1
         self._index_revision = 0
         self._index_snapshot = None
+        self._runtime_snapshot = None
         self._index_error = ''
         self.error = ""
         self.data = {"version": 1, "sources": [], "positions": {}, "favorites": [],
@@ -79,12 +80,20 @@ class AppState:
         self._index_source = None
 
     def _snapshot(self, *, check_index=False):
-        runtime = deepcopy({key: value for key, value in self.data.items() if key != 'index'})
-        runtime['indexFile'] = self.index_path.name
+        runtime_source = {key: value for key, value in self.data.items() if key != 'index'}
+        # Keep an immutable deep copy for the writer, but avoid copying all
+        # runtime fields again when repeated saves leave them unchanged.
+        if self._runtime_snapshot is None or runtime_source != self._runtime_snapshot:
+            self._runtime_snapshot = deepcopy(runtime_source)
+        runtime = {**self._runtime_snapshot, 'indexFile': self.index_path.name}
         index = self.data['index']
         if check_index or index is not self._index_source or len(index) != self._index_size:
-            snapshot = deepcopy(index)
-            if snapshot != self._index_snapshot:
+            # Equality against the retained deep copy catches in-place edits while
+            # avoiding a fresh allocation for the common unchanged-save path.
+            # The copy is still taken when content differs so asynchronous writes
+            # never observe later mutations to the live index.
+            if self._index_snapshot is None or index != self._index_snapshot:
+                snapshot = deepcopy(index)
                 self._index_revision += 1
                 self._index_snapshot = snapshot
             # Retain the source object; object IDs can be reused after a scan.

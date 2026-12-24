@@ -7,6 +7,7 @@
 
 import hashlib
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -30,6 +31,18 @@ EXTENSIONS = {
 DEFAULT_FOLDERS = {"music": "Music", "video": "Video", "reader": "Books", "photo": "Pictures"}
 PLATFORMS = {".gb": "GB", ".gbc": "GB", ".gba": "GBA", ".sfc": "SNES",
              ".smc": "SNES", ".nes": "NES", ".cue": "PS1", ".chd": "PS1", ".pbp": "PS1"}
+
+
+def _duration(value):
+    try:
+        duration = float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    return duration if math.isfinite(duration) and duration >= 0 else 0.0
+
+
+def _tag_text(value):
+    return value.strip() if isinstance(value, str) else ""
 
 
 @dataclass
@@ -78,7 +91,10 @@ def probe(path, *, attached_pictures=False):
     try:
         result = subprocess.run(["ffprobe", "-v", "error", "-show_format", "-show_chapters",
                                  *stream_options, "-of", "json", str(path)], capture_output=True, timeout=8)
-        return json.loads(result.stdout) if result.returncode == 0 else {}
+        if result.returncode != 0:
+            return {}
+        value = json.loads(result.stdout)
+        return value if isinstance(value, dict) else {}
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return {}
 
@@ -91,7 +107,7 @@ def scan(source, app, cancelled=lambda: False, metadata=False, cache=None, *, co
         raise OSError(tr(Msg.SOURCE_DISCONNECTED))
     extensions = EXTENSIONS[app]
 
-    def visit(directory):
+    def visit(directory, relative_directory="", parent_name=None):
         """Yield regular supported files while retaining os.walk ordering.
 
         ``DirEntry`` keeps the directory lookup and file type information
@@ -100,6 +116,9 @@ def scan(source, app, cancelled=lambda: False, metadata=False, cache=None, *, co
         Files are yielded before child directories, matching os.walk's
         ordering and preserving the 20,000-item cutoff behavior.
         """
+        directory = os.fspath(directory)
+        if parent_name is None:
+            parent_name = Path(directory).name
         try:
             with os.scandir(directory) as iterator:
                 entries = sorted(iterator, key=lambda entry: entry.name)
@@ -122,43 +141,61 @@ def scan(source, app, cancelled=lambda: False, metadata=False, cache=None, *, co
         for entry in files:
             if cancelled():
                 raise InterruptedError
-            suffix = Path(entry.name).suffix.lower()
+            name_path = Path(entry.name)
+            suffix = name_path.suffix.lower()
             if suffix not in extensions:
                 continue
-            path = Path(directory) / entry.name
+            path_string = os.path.join(directory, entry.name)
+            relative = os.path.join(relative_directory, entry.name) if relative_directory else entry.name
             try:
                 file_stat = entry.stat(follow_symlinks=False)
-                relative = str(path.relative_to(root))
-                path_string = str(path)
                 cached = cache.get(path_string, {})
-                unchanged = cached.get("stamp") == [file_stat.st_size, file_stat.st_mtime_ns]
-                digest = cached["fingerprint"] if unchanged else fingerprint(path, cancelled)
+                # A hand-edited or partially written index must behave like a
+                # cache miss.  Scan workers run outside Qt's exception boundary,
+                # so malformed cache values must never escape as AttributeError
+                # or KeyError and leave the library permanently pending.
+                if not isinstance(cached, dict):
+                    cached = {}
+                stamp = [file_stat.st_size, file_stat.st_mtime_ns]
+                digest = cached.get("fingerprint") if cached.get("stamp") == stamp else None
+                if not isinstance(digest, str) or not digest:
+                    digest = fingerprint(Path(path_string), cancelled)
                 identifier = hashlib.sha256(f"{source.id}/{relative}/{digest}".encode()).hexdigest()
-                info = cached.get("metadata", {}) if unchanged else {}
+                info = cached.get("metadata", {}) if cached.get("stamp") == stamp else {}
+                if not isinstance(info, dict):
+                    info = {}
                 if metadata and app in ("music", "video") and (not info or (app == "music" and "streams" not in info)):
-                    info = probe(path, attached_pictures=app == "music") or info
-                tags = {k.lower(): v for k, v in info.get("format", {}).get("tags", {}).items()}
-                parent = path.parent
-                cover_names = (path.with_suffix(".jpg").name, path.with_suffix(".png").name,
+                    info = probe(path_string, attached_pictures=app == "music") or info
+                if not isinstance(info, dict):
+                    info = {}
+                format_info = info.get("format", {})
+                if not isinstance(format_info, dict):
+                    format_info = {}
+                raw_tags = format_info.get("tags", {})
+                tags = ({str(k).lower(): v for k, v in raw_tags.items()}
+                        if isinstance(raw_tags, dict) else {})
+                cover_names = (name_path.with_suffix(".jpg").name, name_path.with_suffix(".png").name,
                                "cover.jpg", "folder.jpg")
                 cover_entry = next((names.get(name) for name in cover_names
                                     if (names.get(name) is not None
                                         and not names[name].is_symlink()
                                         and names[name].is_file(follow_symlinks=False))), None)
-                cover = parent / cover_entry.name if cover_entry is not None else None
-                if cover is None and covers is not None:
+                cover_path = os.path.join(directory, cover_entry.name) if cover_entry is not None else None
+                if cover_path is None and covers is not None:
                     cached_cover = covers / (digest + ".jpg")
                     if cached_cover.is_file():
-                        cover = cached_cover
+                        cover_path = os.fspath(cached_cover)
+                title = _tag_text(tags.get("title")) or name_path.stem
+                artist = _tag_text(tags.get("artist"))
+                album = _tag_text(tags.get("album")) or parent_name
                 items.append({"id": identifier, "sourceId": source.id, "path": path_string,
                               "relative": relative, "fingerprint": digest,
                               "stamp": [file_stat.st_size, file_stat.st_mtime_ns], "metadata": info,
-                              "title": tags.get("title") or path.stem, "artist": tags.get("artist", ""),
-                              "album": tags.get("album") or parent.name,
-                              "folder": str(parent), "format": suffix[1:].upper(),
+                              "title": title, "artist": artist, "album": album,
+                              "folder": directory, "format": suffix[1:].upper(),
                               "platform": PLATFORMS.get(suffix, ""),
-                              "cover": cover.as_uri() if cover else "",
-                              "duration": float(info.get("format", {}).get("duration", 0) or 0)})
+                              "cover": Path(cover_path).as_uri() if cover_path else "",
+                              "duration": _duration(format_info.get("duration", 0))})
             except (OSError, ValueError):
                 continue
             if len(items) >= 20000:
@@ -169,7 +206,9 @@ def scan(source, app, cancelled=lambda: False, metadata=False, cache=None, *, co
                 raise InterruptedError
             if len(items) >= 20000:
                 return True
-            if visit(Path(directory) / entry.name):
+            child = os.path.join(directory, entry.name)
+            child_relative = os.path.join(relative_directory, entry.name) if relative_directory else entry.name
+            if visit(child, child_relative, entry.name):
                 return True
         return False
 

@@ -180,6 +180,35 @@ def test_subtitle_retry_clears_previous_failure(video, fake_ffmpeg):
     assert video.subtitle_text() == "Selected caption"
 
 
+def test_external_subtitle_symlink_cannot_read_outside_video_folder(video, tmp_path):
+    outside = tmp_path / "outside.srt"
+    outside.write_text(CAPTION, encoding="utf-8")
+    link = Path(video.current["path"]).parent / "external.srt"
+    link.symlink_to(outside)
+
+    video.external_subtitles()
+
+    assert [row["title"] for row in video.menus[-1]["options"]] == [render(tr(Msg.BACK))]
+    with pytest.raises(ValueError):
+        video.load_subtitles(link)
+
+
+def test_external_subtitles_include_uppercase_srt_files(video):
+    subtitle = Path(video.current["path"]).parent / "external.SRT"
+    subtitle.write_text(CAPTION, encoding="utf-8")
+
+    video.external_subtitles()
+
+    assert [row["title"] for row in video.menus[-1]["options"]] == ["external.SRT"]
+
+
+def test_external_subtitle_outside_video_folder_is_allowed(video, tmp_path):
+    outside = tmp_path / "outside.srt"
+    outside.write_text(CAPTION, encoding="utf-8")
+    video.load_subtitles(outside)
+    assert video.subtitle_text() == "Selected caption"
+
+
 def test_changing_subtitles_preserves_an_unrelated_playback_error(video, fake_ffmpeg):
     fake_ffmpeg("sys.stderr.write('decode failed')\nsys.exit(1)\n")
     video.set_track(True, 0)
@@ -197,7 +226,7 @@ def test_controller_cancels_pending_subtitles(video, fake_ffmpeg, tmp_path, acti
     if action == "off":
         video.set_track(True, -1)
     elif action == "external":
-        external = tmp_path / "external.srt"
+        external = Path(video.current["path"]).parent / "external.srt"
         external.write_text(CAPTION.replace("Selected", "External"))
         video.load_subtitles(external)
     elif action == "source":

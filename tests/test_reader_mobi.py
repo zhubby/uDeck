@@ -127,6 +127,21 @@ def test_mobi_cannot_follow_a_symbolic_link(tmp_path):
         BookServer(book_item(link), {}, {})
 
 
+@pytest.mark.parametrize("extension", [".txt", ".epub"])
+def test_reader_cannot_follow_text_or_epub_symbolic_links(tmp_path, extension):
+    original = tmp_path / ("original" + extension)
+    if extension == ".txt":
+        original.write_text("book")
+    else:
+        import zipfile
+        with zipfile.ZipFile(original, "w") as archive:
+            archive.writestr("mimetype", "application/epub+zip")
+    link = tmp_path / ("link" + extension)
+    link.symlink_to(original)
+    with pytest.raises(OSError):
+        BookServer({"path": str(link), "format": extension[1:].upper(), "title": "Linked"}, {}, {})
+
+
 @pytest.mark.parametrize("damage", ["magic", "truncated", "offset", "order", "drm", "compression", "text-size"])
 def test_invalid_mobi_is_rejected_before_starting_renderer(tmp_path, damage):
     raw = bytearray(mobi_bytes())

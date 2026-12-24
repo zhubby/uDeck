@@ -17,6 +17,7 @@ import sys
 import threading
 import uuid
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from .file_icons import file_icon
@@ -32,6 +33,12 @@ class CollisionError(FileExistsError):
 
 
 _NATURAL_SPLIT = re.compile(r"(\d+)")
+
+
+@lru_cache(maxsize=131072)
+def _natural_sort_key(name):
+    return tuple(int(part) if part.isdigit() else part.casefold()
+                 for part in _NATURAL_SPLIT.split(name))
 
 
 def rename_noreplace(source, target):
@@ -61,8 +68,7 @@ def validate_name(name):
 
 
 def natural_key(name):
-    return [int(part) if part.isdigit() else part.casefold()
-            for part in _NATURAL_SPLIT.split(name)]
+    return list(_natural_sort_key(name))
 
 
 def query_entries(entries, query="", sort="name", descending=False, kind="all"):
@@ -75,7 +81,7 @@ def query_entries(entries, query="", sort="name", descending=False, kind="all"):
             continue
         (directories if entry.get("directory") else regular).append(entry)
     def key(entry):
-        name = natural_key(entry["name"])
+        name = _natural_sort_key(entry["name"])
         return (entry.get(sort, 0), name) if sort in ("size", "modified") else name
     directories.sort(key=key, reverse=descending)
     regular.sort(key=key, reverse=descending)
@@ -94,6 +100,7 @@ def available_name(directory, name):
     return f"{stem} ({number}){suffix}"
 
 
+@lru_cache(maxsize=8192)
 def file_kind(name, directory=False):
     mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
     if Path(name).suffix.lower() == ".mobi":

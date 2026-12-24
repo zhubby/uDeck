@@ -92,6 +92,20 @@ def test_mouse_remains_blocked_when_third_party_app_has_focus(pointer_device):
     assert ownership == ["grab", "ungrab"]
 
 
+def test_grab_is_released_when_notifier_setup_fails(pointer_device, monkeypatch):
+    guard, device, _events, ownership = pointer_device
+    class BrokenNotifier:
+        class Type:
+            Read = object()
+
+        def __init__(self, *_args):
+            raise RuntimeError("notifier failed")
+
+    monkeypatch.setattr("udeck.pointer.QSocketNotifier", BrokenNotifier)
+    guard.start()
+    assert ownership == ["grab", "ungrab"]
+
+
 def test_trackball_click_motion_and_scroll_are_diagnostic_only(pointer_device):
     guard, device, events, _ = pointer_device
     edges, motion, actions = [], [], []

@@ -8,6 +8,7 @@
 import json
 import os
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 
 from .appearance import theme_code
@@ -139,21 +140,31 @@ class ConfigStore:
                         self.data["preferences"]["category"] = preferences["category"]
         except (OSError, ValueError, TypeError):
             pass
-        self._saved_preferences = dict(self.data["preferences"])
-        self._saved_file_manager = {**self.data["fileManager"], "bookmarks": list(self.data["fileManager"]["bookmarks"])}
+        self._saved_preferences = deepcopy(self.data["preferences"])
+        self._saved_file_manager = deepcopy(self.data["fileManager"])
+
+    @staticmethod
+    def _merge_mapping(current, saved, latest):
+        """Keep local edits while incorporating fields changed by another store."""
+        missing = object()
+        merged = {}
+        for field in set(current) | set(saved) | set(latest):
+            value = current.get(field, missing)
+            if value == saved.get(field, missing):
+                value = latest.get(field, value)
+            if value is not missing:
+                merged[field] = deepcopy(value)
+        return merged
 
     def save(self):
         # Apps also update shared preferences. A cached shell store must not
         # overwrite their settings when saving focus or favorites.
         latest_store = ConfigStore(self.path)
-        latest = latest_store.data["preferences"]
-        if self.data["fileManager"] == self._saved_file_manager:
-            self.data["fileManager"] = latest_store.data["fileManager"]
-        preferences = dict(self.data["preferences"])
-        for field in ("language", "theme", "uiSounds", "displayMode"):
-            if preferences[field] == self._saved_preferences[field]:
-                preferences[field] = latest[field]
-        values = {**self.data, "preferences": preferences}
+        preferences = self._merge_mapping(self.data["preferences"], self._saved_preferences,
+                                          latest_store.data["preferences"])
+        file_manager = self._merge_mapping(self.data["fileManager"], self._saved_file_manager,
+                                           latest_store.data["fileManager"])
+        values = {**self.data, "fileManager": file_manager, "preferences": preferences}
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         descriptor, temporary = tempfile.mkstemp(prefix=".settings-", dir=self.path.parent)
         try:
@@ -162,9 +173,10 @@ class ConfigStore:
                 stream.flush()
                 os.fsync(stream.fileno())
             os.replace(temporary, self.path)
+            self.data["fileManager"] = file_manager
             self.data["preferences"] = preferences
-            self._saved_preferences = dict(preferences)
-            self._saved_file_manager = {**self.data["fileManager"], "bookmarks": list(self.data["fileManager"]["bookmarks"])}
+            self._saved_preferences = deepcopy(preferences)
+            self._saved_file_manager = deepcopy(file_manager)
         finally:
             Path(temporary).unlink(missing_ok=True)
 
