@@ -56,6 +56,22 @@ def test_transfer_measurement_does_not_follow_links_and_can_cancel(tmp_path):
         FileOperations().measure([source], cancelled=cancelled)
 
 
+def test_directory_symlink_is_listed_as_a_link_without_following_target(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.txt").write_text("secret")
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    link = shared / "outside"
+    link.symlink_to(outside, target_is_directory=True)
+
+    entry = FileOperations().list_directory(shared)[0]
+
+    assert entry["symlink"] is True
+    assert entry["directory"] is False
+    assert entry["kind"] != "folder"
+
+
 def test_keep_both_names_preserve_the_extension_and_never_clobber(tmp_path):
     (tmp_path / "report.epub").touch()
     (tmp_path / "report (2).epub").touch()

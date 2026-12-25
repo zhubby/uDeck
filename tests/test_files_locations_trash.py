@@ -110,6 +110,66 @@ def test_trash_private_root_is_not_followed_when_replaced_by_a_symlink(tmp_path)
     assert os.path.lexists(root / "files/payload")
 
 
+def test_restore_rejects_a_symlink_restore_directory(tmp_path):
+    module = importlib.import_module("udeck.file_trash")
+    original = tmp_path / "original.txt"
+    root = make_trash(tmp_path, original)
+    alias_target = tmp_path / "real-target"
+    alias_target.mkdir()
+    alias = tmp_path / "restore-alias"
+    alias.symlink_to(alias_target, target_is_directory=True)
+    store = module.TrashStore(roots=[{"path": str(root), "top": str(tmp_path), "home": True}])
+    entry = store.entries()[0]
+
+    with pytest.raises(ValueError):
+        store.restore(entry, alias)
+
+    assert (root / "files/payload").read_text() == "recovered content"
+
+
+def test_restore_rejects_a_symlink_ancestor_of_restore_directory(tmp_path):
+    module = importlib.import_module("udeck.file_trash")
+    original = tmp_path / "original.txt"
+    root = make_trash(tmp_path, original)
+    real_parent = tmp_path / "real-parent"
+    real_parent.mkdir()
+    (real_parent / "nested").mkdir()
+    alias = tmp_path / "restore-alias"
+    alias.symlink_to(real_parent, target_is_directory=True)
+    store = module.TrashStore(roots=[{"path": str(root), "top": str(tmp_path), "home": True}])
+    entry = store.entries()[0]
+
+    with pytest.raises(ValueError):
+        store.restore(entry, alias / "nested")
+
+    assert (root / "files/payload").read_text() == "recovered content"
+
+
+def test_restore_does_not_remove_replaced_trash_metadata(tmp_path, monkeypatch):
+    module = importlib.import_module("udeck.file_trash")
+    original = tmp_path / "original.txt"
+    root = make_trash(tmp_path, original)
+    store = module.TrashStore(roots=[{"path": str(root), "top": str(tmp_path), "home": True}])
+    entry = store.entries()[0]
+    rename = module.rename_noreplace
+    calls = []
+
+    def replace_after_source_move(source, target):
+        rename(source, target)
+        calls.append((Path(source), Path(target)))
+        if len(calls) == 1:
+            metadata = root / "info/payload.trashinfo"
+            metadata.unlink()
+            metadata.write_text("[Trash Info]\nPath=" + quote(str(original)) + "\nDeletionDate=changed\n")
+
+    monkeypatch.setattr(module, "rename_noreplace", replace_after_source_move)
+    with pytest.raises(ValueError):
+        store.restore(entry)
+
+    assert (tmp_path / "original.txt").read_text() == "recovered content"
+    assert (root / "info/payload.trashinfo").read_text().endswith("DeletionDate=changed\n")
+
+
 def test_cross_filesystem_restore_preserves_the_trash_entry(tmp_path, monkeypatch):
     module = importlib.import_module("udeck.file_trash")
     original = tmp_path / "original.txt"

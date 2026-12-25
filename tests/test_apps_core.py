@@ -248,7 +248,8 @@ def test_browser_resolves_real_addresses_and_search_terms(text, expected):
     assert address_url(text) == expected
 
 
-@pytest.mark.parametrize("text", ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x"])
+@pytest.mark.parametrize("text", ["javascript:alert(1)", "file:///etc/passwd", "data:text/html,x",
+                                   "https://user:password@example.org/"])
 def test_browser_address_rejects_privileged_schemes(text):
     with pytest.raises(ValueError):
         address_url(text)

@@ -2,6 +2,7 @@ import configparser
 import errno
 import os
 import stat
+import uuid
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import unquote_to_bytes
@@ -39,6 +40,69 @@ def identity(path):
     information = path.lstat()
     return (information.st_dev, information.st_ino, information.st_mode,
             information.st_size, information.st_mtime_ns, information.st_ctime_ns)
+
+
+def _inode_identity(path):
+    information = path.lstat()
+    return information.st_dev, information.st_ino
+
+
+def _directory_without_symlinks(path):
+    """Require every component of an absolute restore directory to be real."""
+    path = Path(path)
+    if not path.is_absolute():
+        return False
+    current = Path(path.anchor)
+    for part in path.parts[1:]:
+        current /= part
+        try:
+            information = current.lstat()
+        except OSError:
+            return False
+        if stat.S_ISLNK(information.st_mode) or not stat.S_ISDIR(information.st_mode):
+            return False
+    return True
+
+
+def _remove_metadata_if_unchanged(metadata, expected):
+    """Remove one metadata inode without unlinking a replacement at its path.
+
+    Moving the entry to a private temporary name first makes the final unlink
+    operate on the inode that was observed. If the metadata was replaced while
+    the restore was in progress, put that replacement back and leave it for a
+    later refresh.
+    """
+    metadata = Path(metadata)
+    for _attempt in range(8):
+        temporary = metadata.with_name(f".{metadata.name}.restore-{uuid.uuid4().hex}")
+        try:
+            rename_noreplace(metadata, temporary)
+        except FileExistsError:
+            continue
+        except OSError as error:
+            if error.errno == errno.ENOENT:
+                return False
+            raise
+        try:
+            current = _inode_identity(temporary)
+        except OSError:
+            current = None
+        if current != tuple(expected[:2]):
+            try:
+                rename_noreplace(temporary, metadata)
+            except OSError:
+                # Keep the inode under its private name if a new metadata file
+                # occupied the original path during the check.
+                pass
+            return False
+        # A replacement may have appeared after the atomic rename. It is left
+        # untouched while the original inode is removed from its private name.
+        try:
+            temporary.unlink()
+        except OSError:
+            raise
+        return True
+    return False
 
 
 class TrashStore:
@@ -116,7 +180,7 @@ class TrashStore:
             raise ValueError(tr(Msg.TRASH_ENTRY_CHANGED_REFRESH_BEFORE_RESTORING))
         original = Path(current["originalPath"])
         parent = Path(directory) if directory is not None else original.parent
-        if not parent.is_dir():
+        if not _directory_without_symlinks(parent):
             raise ValueError(tr(Msg.ORIGINAL_FOLDER_IS_UNAVAILABLE_CHOOSE_RESTORE_TO_FOLDER_INSTEAD))
         source = Path(current["path"])
         while True:
@@ -130,5 +194,7 @@ class TrashStore:
                 if error.errno == errno.EXDEV:
                     raise ValueError(tr(Msg.RESTORE_NEEDS_A_FOLDER_ON_THE_SAME_FILE_SYSTEM_THE_TRASH_ENTRY_IS_UNCHANGED)) from error
                 raise
-        (Path(root["path"]) / "info" / (entry["trashName"] + ".trashinfo")).unlink()
+        metadata = Path(root["path"]) / "info" / (entry["trashName"] + ".trashinfo")
+        if not _remove_metadata_if_unchanged(metadata, current["metadataIdentity"]):
+            raise ValueError(tr(Msg.TRASH_ENTRY_CHANGED_REFRESH_BEFORE_RESTORING))
         return target

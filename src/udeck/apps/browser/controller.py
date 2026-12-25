@@ -34,7 +34,8 @@ def address_url(value):
         return "about:blank"
     if re.match(r"^[a-zA-Z][a-zA-Z\d+.-]*:", text) and not re.match(r"^[\w.-]+:\d+(/|$)", text):
         parsed = urlsplit(text)
-        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None):
             raise ValueError(tr(Msg.ONLY_HTTP_AND_HTTPS_ADDRESSES_ARE_ALLOWED))
         return text
     if not any(c.isspace() for c in text) and ("." in text.split("/")[0] or text.startswith("localhost")):
@@ -202,6 +203,7 @@ class BrowserController(AppController):
         try:
             parsed = urlsplit(url)
             if (parsed.scheme in ("http", "https") and parsed.hostname
+                    and parsed.username is None and parsed.password is None
                     or parsed.scheme in ("data", "blob")
                     or parsed.scheme == "about" and parsed.path in ("blank", "srcdoc")):
                 return True

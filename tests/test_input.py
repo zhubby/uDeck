@@ -104,6 +104,37 @@ def test_foreground_status_and_button_ownership_are_released_together(stock_game
     assert gamepad.device is None
 
 
+def test_notifier_setup_failure_closes_candidate_device(stock_gamepad, monkeypatch):
+    gamepad, device, _ = stock_gamepad
+    closed = []
+    device.close = lambda: closed.append(True)
+
+    class BrokenNotifier:
+        class Type:
+            Read = object()
+
+        def __init__(self, *_args):
+            raise RuntimeError("notifier failed")
+
+    monkeypatch.setattr(input_module, "QSocketNotifier", BrokenNotifier)
+    gamepad.set_foreground(True)
+
+    assert closed == [True]
+    assert gamepad.device is None and gamepad.notifier is None
+
+
+def test_post_setup_failure_releases_transferred_device(stock_gamepad, monkeypatch):
+    gamepad, device, _ = stock_gamepad
+    closed = []
+    device.close = lambda: closed.append(True)
+    device.active_keys = lambda: (_ for _ in ()).throw(RuntimeError("device disappeared"))
+
+    gamepad.set_foreground(True)
+
+    assert closed == [True]
+    assert gamepad.device is None and gamepad.notifier is None
+
+
 def test_repeated_foreground_keeps_device_and_held_buttons_without_status_churn(stock_gamepad):
     gamepad, device, events = stock_gamepad
     statuses, edges = [], []

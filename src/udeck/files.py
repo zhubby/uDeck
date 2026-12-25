@@ -134,7 +134,10 @@ class FileOperations:
                     continue
                 path = Path(entry.path)
                 try:
-                    is_directory = entry.is_dir()
+                    # Keep symlink entries as links. Following a directory link
+                    # here would make the UI browse outside the selected folder
+                    # and could turn a link into an apparent native directory.
+                    is_directory = entry.is_dir(follow_symlinks=False)
                     information = entry.stat(follow_symlinks=False)
                     name = entry.name
                     symlink = entry.is_symlink()

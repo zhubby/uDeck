@@ -77,7 +77,7 @@ def test_page_navigation_keeps_web_and_embedded_documents_internal(browser, url)
 @pytest.mark.parametrize("url", [
     "mailto:someone@example.org", "tel:123456", "magnet:?xt=urn:btih:1234",
     "udeck-test://external/page", "file:///tmp/archive.zip", "https:///missing-host",
-    "https://[invalid-host", "about:settings",
+    "https://[invalid-host", "https://user:password@example.org/", "about:settings",
 ])
 def test_page_navigation_rejects_external_protocols_with_udeck_message(browser, url):
     original = browser.active_tab().url

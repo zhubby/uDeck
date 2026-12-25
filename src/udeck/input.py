@@ -131,33 +131,64 @@ class Gamepad(QObject):
             for path in list_devices():
                 if not self._candidate(path):
                     continue
-                candidate = InputDevice(path)
-                capabilities = candidate.capabilities()
-                buttons = capabilities.get(ecodes.EV_KEY, [])
-                if (candidate.info.vendor, candidate.info.product) != (0x1EAF, 0x0024) or not any(code >= ecodes.BTN_MISC for code in buttons) or "Keyboard" in candidate.name or "Consumer" in candidate.name or "Mouse" in candidate.name:
-                    candidate.close()
+                candidate = None
+                notifier = None
+                try:
+                    candidate = InputDevice(path)
+                    capabilities = candidate.capabilities()
+                    buttons = capabilities.get(ecodes.EV_KEY, [])
+                    if (candidate.info.vendor, candidate.info.product) != (0x1EAF, 0x0024) or not any(code >= ecodes.BTN_MISC for code in buttons) or "Keyboard" in candidate.name or "Consumer" in candidate.name or "Mouse" in candidate.name:
+                        candidate.close()
+                        candidate = None
+                        continue
+                    fingerprint = f"{candidate.info.vendor:04x}:{candidate.info.product:04x}:{candidate.uniq}"
+                    effective = self.profile
+                    source = "calibrated"
+                    if self.profile.get("fingerprint") not in (None, fingerprint):
+                        effective = {}
+                        source = "unconfigured"
+                    elif not self.profile:
+                        effective = {"buttons": STOCK_BUTTONS} if fingerprint == STOCK_FINGERPRINT and STOCK_BUTTONS.keys() <= set(buttons) else {}
+                        source = "stock" if effective else "unconfigured"
+                    self._load_profile(effective)
+                    notifier = QSocketNotifier(candidate.fd, QSocketNotifier.Type.Read, self)
+                    notifier.setEnabled(self.delivery_enabled)
+                    notifier.activated.connect(self._read)
+                    self.device = candidate
+                    self.fingerprint = fingerprint
+                    self.notifier = notifier
+                    candidate = None
+                    notifier = None
+                    self.status.emit({"available": True, "name": self.device.name,
+                                      "fingerprint": self.fingerprint,
+                                      **self._mapping_status(source), "grabbed": False})
+                    self._try_grab()
+                    return
+                except (OSError, RuntimeError, ValueError, AttributeError):
+                    if self.device is not None:
+                        try:
+                            self._close()
+                        except (OSError, RuntimeError, ValueError, AttributeError):
+                            self.device = None
+                            self.notifier = None
+                    if notifier is not None:
+                        try:
+                            notifier.setEnabled(False)
+                            notifier.deleteLater()
+                        except RuntimeError:
+                            pass
+                    if candidate is not None:
+                        try:
+                            candidate.close()
+                        except OSError:
+                            pass
+                    # A device can disappear between list_devices() and
+                    # opening its fd. Continue probing the remaining
+                    # interfaces so one stale candidate cannot hide a valid
+                    # controller discovered later in the same scan.
                     continue
-                self.device = candidate
-                self.fingerprint = f"{candidate.info.vendor:04x}:{candidate.info.product:04x}:{candidate.uniq}"
-                effective = self.profile
-                source = "calibrated"
-                if self.profile.get("fingerprint") not in (None, self.fingerprint):
-                    effective = {}
-                    source = "unconfigured"
-                elif not self.profile:
-                    effective = {"buttons": STOCK_BUTTONS} if self.fingerprint == STOCK_FINGERPRINT and STOCK_BUTTONS.keys() <= set(buttons) else {}
-                    source = "stock" if effective else "unconfigured"
-                self._load_profile(effective)
-                self.notifier = QSocketNotifier(candidate.fd, QSocketNotifier.Type.Read, self)
-                self.notifier.setEnabled(self.delivery_enabled)
-                self.notifier.activated.connect(self._read)
-                self.status.emit({"available": True, "name": candidate.name,
-                                  "fingerprint": self.fingerprint,
-                                  **self._mapping_status(source), "grabbed": False})
-                self._try_grab()
-                return
             self.status.emit({"available": False, "verified": False, "message": tr(Msg.NO_SEPARATE_GAMEPAD_FOUND_USE_ARROWS_ENTER_AND_ESC)})
-        except (ImportError, OSError) as error:
+        except (ImportError, OSError, RuntimeError, ValueError, AttributeError) as error:
             self.status.emit({"available": False, "verified": False, "message": error_text(error)})
 
     def _try_grab(self):
