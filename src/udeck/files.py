@@ -132,7 +132,9 @@ class FileOperations:
             for entry in entries:
                 if not show_hidden and entry.name.startswith("."):
                     continue
-                path = Path(entry.path)
+                # ``DirEntry.path`` is already the exact string needed by the
+                # result. Avoid constructing a Path for every directory item.
+                path = entry.path
                 try:
                     # Keep symlink entries as links. Following a directory link
                     # here would make the UI browse outside the selected folder
@@ -141,7 +143,7 @@ class FileOperations:
                     information = entry.stat(follow_symlinks=False)
                     name = entry.name
                     symlink = entry.is_symlink()
-                    identifier = str(path)
+                    identifier = path
                 except OSError:
                     result.append({"id": str(path), "path": str(path), "name": entry.name,
                                    "directory": False, "subtitle": tr(Msg.INACCESSIBLE), "icon": "dialog-warning"})
